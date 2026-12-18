@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boot Animation Studio</string>
+    <string name="app_tagline">Criador e Gerenciador Offline de Boot Animations</string>
+
+    <string name="nav_studio">Estúdio</string>
+    <string name="nav_device">Celular</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <string name="studio_title">Estúdio</string>
+    <string name="studio_subtitle">Crie e edite animações de inicialização 100% offline.</string>
+    <string name="studio_card_title">Começar uma nova animação</string>
+    <string name="studio_card_desc">Importe um vídeo, GIF, imagens ou um bootanimation.zip pronto direto do seu celular.</string>
+
+    <string name="device_title">Celular</string>
+    <string name="device_subtitle">Conexão direta por root com o módulo mínimo do BAS.</string>
+    <string name="device_module_bundled">Módulo embutido: %1$s (código %2$d)</string>
+
+    <string name="library_title">Biblioteca</string>
+    <string name="library_subtitle">Histórico, playlists, rotação e fila de animações.</string>
+
+    <string name="settings_title">Saúde e Ajustes</string>
+    <string name="settings_subtitle">Diagnóstico do celular, integridade do módulo, idioma e atualizações.</string>
+    <string name="settings_offline_note">App 100% offline. A internet só é usada quando você verifica atualizações do app ou do módulo.</string>
+</resources>

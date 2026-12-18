@@ -1,17 +1,24 @@
-boot_server
+# Gradle & Android build artifacts
+.gradle/
+.kotlin/
+build/
+*/build/
+*/*/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
 
-*.class
-classes.dex
-*.apk
-*.jar
+# Generated module asset embedded during build
+app/src/main/assets/module/
 
-debug.keystore
+# Signing keys (NEVER commit release keystores!)
+*.jks
+*.keystore
+*.p12
+keystore.properties
 
-*.log
-saved_paths.txt
-temp_paths.txt
-history/
-backup/
-custom/
-
-*.zip
+# OS / editor noise
+.DS_Store
+Thumbs.db
