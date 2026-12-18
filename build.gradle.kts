@@ -12,11 +12,6 @@ plugins {
     alias(libs.plugins.ksp) apply false
 }
 
-/**
- * Packages the minimal root module (`module/`) into a deterministic flashable ZIP
- * (`bas_module.zip`) along with its SHA-256 digest and metadata, and copies them into
- * `app/src/main/assets/module/` so the APK can install or upgrade the module offline.
- */
 tasks.register("packageModule") {
     group = "bas"
     description = "Packages module/ into a flashable bas_module.zip and embeds it in app assets."
@@ -51,7 +46,6 @@ tasks.register("packageModule") {
             for (file in files) {
                 val entryName = file.relativeTo(srcRoot).invariantSeparatorsPath
                 val entry = ZipEntry(entryName).apply {
-                    // Fixed timestamp for reproducible module ZIP hashes across builds
                     time = 1700000000000L
                 }
                 zos.putNextEntry(entry)

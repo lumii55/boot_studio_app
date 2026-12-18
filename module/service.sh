@@ -27,10 +27,13 @@ log_msg() {
 
 log_msg "--- Boot Animation Studio Minimal Module v2 Started ---"
 
-# Clean up legacy v1.x companion APK once if still installed
 if pm path "$LEGACY_COMPANION_PKG" >/dev/null 2>&1; then
     log_msg "Removing legacy companion APK ($LEGACY_COMPANION_PKG)..."
     pm uninstall "$LEGACY_COMPANION_PKG" >/dev/null 2>&1 || true
+fi
+
+if [ -f "$MODDIR/.preview_mounts" ] && [ -x "$MODDIR/preview.sh" ]; then
+    /system/bin/sh "$MODDIR/preview.sh" stop >/dev/null 2>&1 || true
 fi
 
 NEEDS_RESCAN=0
@@ -60,7 +63,6 @@ else
     esac
 fi
 
-# Ensure original stock bootanimation.zip backup vault exists
 while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
     [ -n "$TARGET_PATH" ] || continue
     is_valid_bootanimation_path "$TARGET_PATH" || continue
@@ -76,7 +78,6 @@ while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
     fi
 done < "$CACHE_FILE"
 
-# Phase 1 will hook post-boot rotation/queue script here (rotate_boot.sh)
 if [ -x "$MODDIR/rotate_boot.sh" ]; then
     /system/bin/sh "$MODDIR/rotate_boot.sh" >> "$LOGFILE" 2>&1 || true
 fi

@@ -13,5 +13,4 @@ else
 fi
 echo "==================================="
 
-# Try opening the Boot Animation Studio app directly
 am start -n com.bootcreator.studio/.MainActivity >/dev/null 2>&1 || true

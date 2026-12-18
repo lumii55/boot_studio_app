@@ -3,10 +3,19 @@ package com.bootcreator.studio.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,33 +24,78 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.bootcreator.studio.BuildConfig
 import com.bootcreator.studio.R
+import com.bootcreator.studio.ui.BasAppViewModel
+import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.navigation.BasDestination
 import com.bootcreator.studio.ui.theme.BasColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BasShellScreen() {
+fun BasShellScreen(
+    appViewModel: BasAppViewModel = viewModel(),
+) {
+    val state by appViewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: BasDestination.STUDIO.route
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.bannerMessage) {
+        val msg = state.bannerMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        appViewModel.clearBannerMessage()
+    }
+
+    if (state.showRebootDialog) {
+        AlertDialog(
+            onDismissRequest = appViewModel::dismissRebootDialog,
+            containerColor = BasColors.SurfaceRaised,
+            title = { Text(stringResource(R.string.reboot_dialog_title), color = BasColors.Text) },
+            text = { Text(stringResource(R.string.reboot_dialog_desc), color = BasColors.TextSoft) },
+            confirmButton = {
+                Button(
+                    onClick = appViewModel::rebootDevice,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BasColors.Accent,
+                        contentColor = BasColors.BgDeep,
+                    ),
+                ) {
+                    Text(stringResource(R.string.action_reboot_now))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = appViewModel::dismissRebootDialog) {
+                    Text(stringResource(R.string.action_reboot_later), color = BasColors.TextSoft)
+                }
+            },
+        )
+    }
 
     Scaffold(
         containerColor = BasColors.Bg,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -85,47 +139,128 @@ fun BasShellScreen() {
             }
         },
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = BasDestination.STUDIO.route,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            composable(BasDestination.STUDIO.route) {
-                PlaceholderTab(
-                    title = stringResource(R.string.studio_title),
-                    subtitle = stringResource(R.string.studio_subtitle),
-                    cardTitle = stringResource(R.string.studio_card_title),
-                    cardBody = stringResource(R.string.studio_card_desc),
+            ModuleSetupBanner(
+                state = state,
+                onInstallModule = appViewModel::installBundledModule,
+                onReboot = appViewModel::rebootDevice,
+            )
+            NavHost(
+                navController = navController,
+                startDestination = BasDestination.STUDIO.route,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(BasDestination.STUDIO.route) {
+                    PlaceholderTab(
+                        title = stringResource(R.string.studio_title),
+                        subtitle = stringResource(R.string.studio_subtitle),
+                        cardTitle = stringResource(R.string.studio_card_title),
+                        cardBody = stringResource(R.string.studio_card_desc),
+                    )
+                }
+                composable(BasDestination.DEVICE.route) {
+                    DeviceScreen(
+                        state = state,
+                        onRequestRoot = appViewModel::requestRootAccess,
+                        onInstallModule = appViewModel::installBundledModule,
+                        onReboot = appViewModel::rebootDevice,
+                        onRescanPaths = appViewModel::rescanPaths,
+                        onRestoreDefault = appViewModel::restoreDefaultAnimation,
+                        onRefreshLogs = appViewModel::refreshLogs,
+                    )
+                }
+                composable(BasDestination.LIBRARY.route) {
+                    PlaceholderTab(
+                        title = stringResource(R.string.library_title),
+                        subtitle = stringResource(R.string.library_subtitle),
+                        cardTitle = stringResource(R.string.library_title),
+                        cardBody = stringResource(R.string.library_subtitle),
+                    )
+                }
+                composable(BasDestination.SETTINGS.route) {
+                    SettingsScreen(
+                        state = state,
+                        onCheckUpdates = appViewModel::checkForUpdates,
+                        onInstallApkUpdate = appViewModel::downloadAndInstallApk,
+                        onInstallModuleUpdate = appViewModel::downloadAndFlashModule,
+                        onAutoCheckChanged = appViewModel::setAutoCheckUpdates,
+                        onRootApkInstallChanged = appViewModel::setPreferRootApkInstall,
+                        onLanguageSelected = appViewModel::setLanguage,
+                        onRefreshProbe = appViewModel::refreshProbe,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleSetupBanner(
+    state: BasUiState,
+    onInstallModule: () -> Unit,
+    onReboot: () -> Unit,
+) {
+    if (!state.needsModuleSetup && !state.moduleStatus.pendingReboot) return
+    val pending = state.moduleStatus.pendingReboot
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceSoft),
+        border = BorderStroke(1.dp, if (pending) BasColors.Accent2 else BasColors.Warning),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(
+                    text = if (pending) {
+                        stringResource(R.string.module_pending_reboot_title)
+                    } else {
+                        stringResource(R.string.banner_module_setup_title)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = BasColors.Text,
+                )
+                Text(
+                    text = if (pending) {
+                        stringResource(R.string.banner_reboot_short)
+                    } else {
+                        stringResource(R.string.banner_module_setup_short, state.bundledVersionName)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BasColors.Muted,
                 )
             }
-            composable(BasDestination.DEVICE.route) {
-                PlaceholderTab(
-                    title = stringResource(R.string.device_title),
-                    subtitle = stringResource(R.string.device_subtitle),
-                    cardTitle = stringResource(
-                        R.string.device_module_bundled,
-                        BuildConfig.BUNDLED_MODULE_VERSION,
-                        BuildConfig.BUNDLED_MODULE_VERSION_CODE,
-                    ),
-                    cardBody = "RootBridge + flash automático do módulo + Device Test Lab serão conectados na Fase 1/2.",
+            Button(
+                onClick = if (pending) onReboot else onInstallModule,
+                enabled = !state.busyAction,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (pending) BasColors.Accent2 else BasColors.Accent,
+                    contentColor = BasColors.BgDeep,
+                ),
+            ) {
+                Icon(
+                    imageVector = if (pending) Icons.Rounded.RestartAlt else Icons.Rounded.Download,
+                    contentDescription = null,
                 )
-            }
-            composable(BasDestination.LIBRARY.route) {
-                PlaceholderTab(
-                    title = stringResource(R.string.library_title),
-                    subtitle = stringResource(R.string.library_subtitle),
-                    cardTitle = stringResource(R.string.library_title),
-                    cardBody = stringResource(R.string.library_subtitle),
-                )
-            }
-            composable(BasDestination.SETTINGS.route) {
-                PlaceholderTab(
-                    title = stringResource(R.string.settings_title),
-                    subtitle = stringResource(R.string.settings_subtitle),
-                    cardTitle = "v${BuildConfig.VERSION_NAME}",
-                    cardBody = stringResource(R.string.settings_offline_note),
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (pending) {
+                        stringResource(R.string.action_reboot_short)
+                    } else {
+                        stringResource(R.string.action_install_short)
+                    }
                 )
             }
         }

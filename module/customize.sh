@@ -43,9 +43,8 @@ preserve_dir() {
     return 0
 }
 
-# Set executable permissions for minimal module scripts
 set_perm_recursive "$MODPATH" 0 0 0755 0644
-for SCRIPT in service.sh path_utils.sh rescan_paths.sh inject.sh clean.sh action.sh uninstall.sh; do
+for SCRIPT in service.sh path_utils.sh rescan_paths.sh inject.sh clean.sh preview.sh rotate_boot.sh probe.sh action.sh uninstall.sh; do
     [ -f "$MODPATH/$SCRIPT" ] && set_perm "$MODPATH/$SCRIPT" 0 0 0755
 done
 
@@ -62,9 +61,8 @@ if [ -d "$OLDMOD" ] && [ "$OLDMOD" != "$MODPATH" ]; then
     preserve_dir "$OLDMOD/objects" "$MODPATH/objects" "animation object vault" || true
     preserve_dir "$OLDMOD/automation" "$MODPATH/automation" "boot automation state" || true
 
-    # Note: legacy v1.5 files (boot_server, companion.apk, bridge_id, trust/, webui/) are intentionally not carried over.
     if [ -f "$OLDMOD/boot_server" ] || [ -f "$OLDMOD/companion.apk" ]; then
-        ui_print "- Upgrading from legacy v1.x daemon module to v2 minimal module"
+        ui_print "- Upgrading from legacy v1.x module to v2 minimal module"
     fi
 
     if saved_paths_are_valid "$OLDMOD/saved_paths.txt"; then

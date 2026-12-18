@@ -16,6 +16,38 @@
     <string name="device_title">Celular</string>
     <string name="device_subtitle">Conexão direta por root com o módulo mínimo do BAS.</string>
     <string name="device_module_bundled">Módulo embutido: %1$s (código %2$d)</string>
+    <string name="device_quick_actions">Ações do Módulo</string>
+
+    <string name="root_checking">Verificando acesso root…</string>
+    <string name="root_checking_desc">Procurando Magisk, KernelSU ou APatch e o estado do módulo.</string>
+    <string name="root_not_granted_title">Modo Offline (Sem Root)</string>
+    <string name="root_not_granted_desc">Você ainda pode criar e exportar animações offline. Conceda root para instalar o módulo mínimo e aplicar animações direto no celular.</string>
+    <string name="module_not_installed_title">Instalar módulo mínimo</string>
+    <string name="module_not_installed_desc">Root detectado (%1$s). Instale o módulo mínimo %2$s para aplicar, testar na tela e alternar animações no boot.</string>
+    <string name="module_upgrade_legacy_title">Atualizar módulo antigo (v1.x)</string>
+    <string name="module_upgrade_legacy_desc">Módulo antigo encontrado. Atualize para o módulo mínimo v2 para tirar o servidor em segundo plano mantendo seu backup e sua animação atual.</string>
+    <string name="module_pending_reboot_title">Reinício necessário</string>
+    <string name="module_pending_reboot_desc">O módulo mínimo foi instalado! Reinicie o celular para ativar.</string>
+    <string name="module_ready_title">Módulo mínimo ativo</string>
+    <string name="module_ready_desc">Conectado via %1$s · Módulo %2$s ativo sem consumir RAM em segundo plano.</string>
+
+    <string name="banner_module_setup_title">Módulo mínimo pronto para instalar</string>
+    <string name="banner_module_setup_short">Instale a versão %1$s para aplicar animações direto</string>
+    <string name="banner_reboot_short">Reinicie o celular para concluir a ativação</string>
+
+    <string name="reboot_dialog_title">Módulo instalado!</string>
+    <string name="reboot_dialog_desc">Reinicie seu celular agora para ativar o módulo mínimo do BAS.</string>
+
+    <string name="action_request_root">Pedir Permissão Root</string>
+    <string name="action_install_module_now">Instalar Módulo Mínimo</string>
+    <string name="action_update_module_now">Atualizar Módulo Mínimo</string>
+    <string name="action_install_short">Instalar</string>
+    <string name="action_reboot_now">Reiniciar Agora</string>
+    <string name="action_reboot_later">Depois</string>
+    <string name="action_reboot_short">Reiniciar</string>
+    <string name="action_rescan">Re-escanear</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_view_logs">Ver Logs do Módulo</string>
 
     <string name="library_title">Biblioteca</string>
     <string name="library_subtitle">Histórico, playlists, rotação e fila de animações.</string>
@@ -23,4 +55,22 @@
     <string name="settings_title">Saúde e Ajustes</string>
     <string name="settings_subtitle">Diagnóstico do celular, integridade do módulo, idioma e atualizações.</string>
     <string name="settings_offline_note">App 100% offline. A internet só é usada quando você verifica atualizações do app ou do módulo.</string>
+    <string name="settings_preferences_title">Preferências</string>
+    <string name="settings_auto_check_title">Verificar atualizações ao abrir</string>
+    <string name="settings_auto_check_desc">Procurar novas versões no GitHub automaticamente ao abrir o app.</string>
+    <string name="settings_root_install_title">Instalar atualização do APK via root</string>
+    <string name="settings_root_install_desc">Instala o APK baixado direto com root, sem precisar abrir o instalador do Android.</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="lang_system">Sistema</string>
+
+    <string name="updater_title">Atualizações (App e Módulo)</string>
+    <string name="updater_versions_line">App v%1$s · Módulo %2$s</string>
+    <string name="updater_check_now">Verificar Atualizações</string>
+    <string name="updater_up_to_date">Tudo já está atualizado.</string>
+    <string name="updater_download_apk">Atualizar App (%1$s)</string>
+    <string name="updater_download_module">Atualizar Módulo (%1$s)</string>
+
+    <string name="probe_title">Informações do Celular</string>
+    <string name="probe_qmg_warning">Animação original .qmg da Samsung detectada. Animações .zip padrão precisam de Custom ROM ou GSI.</string>
+    <string name="probe_resolution_line">Resolução: %1$s · Caminhos detectados: %2$d</string>
 </resources>

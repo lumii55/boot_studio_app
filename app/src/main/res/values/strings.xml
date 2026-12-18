@@ -16,6 +16,38 @@
     <string name="device_title">Device</string>
     <string name="device_subtitle">Direct root bridge with the minimal BAS module.</string>
     <string name="device_module_bundled">Bundled module: %1$s (code %2$d)</string>
+    <string name="device_quick_actions">Module Actions</string>
+
+    <string name="root_checking">Checking root access…</string>
+    <string name="root_checking_desc">Detecting Magisk, KernelSU or APatch and module status.</string>
+    <string name="root_not_granted_title">Offline Studio Mode (No Root)</string>
+    <string name="root_not_granted_desc">You can still create and export boot animations offline. Grant root access to install the minimal module and apply animations directly.</string>
+    <string name="module_not_installed_title">Install minimal module</string>
+    <string name="module_not_installed_desc">Root detected (%1$s). Flash the minimal %2$s module so BAS can apply, preview and rotate boot animations.</string>
+    <string name="module_upgrade_legacy_title">Upgrade from v1.x module</string>
+    <string name="module_upgrade_legacy_desc">Legacy daemon module detected. Upgrade to the v2 minimal module to remove background processes while keeping your backup and current animation.</string>
+    <string name="module_pending_reboot_title">Reboot required</string>
+    <string name="module_pending_reboot_desc">The minimal module was installed successfully. Reboot your phone to activate it.</string>
+    <string name="module_ready_title">Minimal module active</string>
+    <string name="module_ready_desc">Connected via %1$s · Module %2$s running with zero background daemon.</string>
+
+    <string name="banner_module_setup_title">Minimal module ready to install</string>
+    <string name="banner_module_setup_short">Install %1$s to apply animations directly</string>
+    <string name="banner_reboot_short">Reboot your phone to finish activation</string>
+
+    <string name="reboot_dialog_title">Module installed!</string>
+    <string name="reboot_dialog_desc">Restart your phone now to activate the BAS minimal module.</string>
+
+    <string name="action_request_root">Grant Root Access</string>
+    <string name="action_install_module_now">Install Minimal Module</string>
+    <string name="action_update_module_now">Update Minimal Module</string>
+    <string name="action_install_short">Install</string>
+    <string name="action_reboot_now">Reboot Now</string>
+    <string name="action_reboot_later">Later</string>
+    <string name="action_reboot_short">Reboot</string>
+    <string name="action_rescan">Rescan</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_view_logs">View Module Logs</string>
 
     <string name="library_title">Library</string>
     <string name="library_subtitle">History, playlists, boot rotation and boot queue.</string>
@@ -23,4 +55,22 @@
     <string name="settings_title">Health &amp; Settings</string>
     <string name="settings_subtitle">Device intelligence, module diagnostics, language and self-updater.</string>
     <string name="settings_offline_note">100% offline studio. Internet is used only when checking for app or module updates.</string>
+    <string name="settings_preferences_title">Preferences</string>
+    <string name="settings_auto_check_title">Check updates on startup</string>
+    <string name="settings_auto_check_desc">Automatically check GitHub Releases when opening the app.</string>
+    <string name="settings_root_install_title">Fast root APK install</string>
+    <string name="settings_root_install_desc">Install downloaded APK updates directly via root without opening Android installer.</string>
+    <string name="settings_language_title">Language</string>
+    <string name="lang_system">System</string>
+
+    <string name="updater_title">Updates (App &amp; Module)</string>
+    <string name="updater_versions_line">App v%1$s · Module %2$s</string>
+    <string name="updater_check_now">Check for Updates</string>
+    <string name="updater_up_to_date">Everything is up to date.</string>
+    <string name="updater_download_apk">Update App (%1$s)</string>
+    <string name="updater_download_module">Update Module (%1$s)</string>
+
+    <string name="probe_title">Device Intelligence</string>
+    <string name="probe_qmg_warning">Samsung stock .qmg boot animation detected. Standard .zip animations require a Custom ROM or GSI.</string>
+    <string name="probe_resolution_line">Resolution: %1$s · Detected targets: %2$d</string>
 </resources>

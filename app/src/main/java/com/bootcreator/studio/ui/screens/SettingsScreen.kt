@@ -1,0 +1,323 @@
+package com.bootcreator.studio.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.bootcreator.studio.BuildConfig
+import com.bootcreator.studio.R
+import com.bootcreator.studio.core.updater.ApkReleaseInfo
+import com.bootcreator.studio.core.updater.ModuleReleaseInfo
+import com.bootcreator.studio.ui.BasUiState
+import com.bootcreator.studio.ui.UpdateUiState
+import com.bootcreator.studio.ui.theme.BasColors
+
+@Composable
+fun SettingsScreen(
+    state: BasUiState,
+    onCheckUpdates: () -> Unit,
+    onInstallApkUpdate: (ApkReleaseInfo) -> Unit,
+    onInstallModuleUpdate: (ModuleReleaseInfo) -> Unit,
+    onAutoCheckChanged: (Boolean) -> Unit,
+    onRootApkInstallChanged: (Boolean) -> Unit,
+    onLanguageSelected: (String) -> Unit,
+    onRefreshProbe: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = BasColors.Text,
+            )
+            Text(
+                text = stringResource(R.string.settings_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = BasColors.Muted,
+            )
+        }
+
+        UpdaterCard(
+            state = state,
+            onCheckUpdates = onCheckUpdates,
+            onInstallApkUpdate = onInstallApkUpdate,
+            onInstallModuleUpdate = onInstallModuleUpdate,
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+            border = BorderStroke(1.dp, BasColors.Line),
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_preferences_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BasColors.Text,
+                )
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_auto_check_title),
+                    subtitle = stringResource(R.string.settings_auto_check_desc),
+                    checked = state.settings.autoCheckUpdates,
+                    onCheckedChange = onAutoCheckChanged,
+                )
+                if (state.moduleStatus.rootGranted) {
+                    SettingToggleRow(
+                        title = stringResource(R.string.settings_root_install_title),
+                        subtitle = stringResource(R.string.settings_root_install_desc),
+                        checked = state.settings.preferRootApkInstall,
+                        onCheckedChange = onRootApkInstallChanged,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.settings_language_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BasColors.TextSoft,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("" to stringResource(R.string.lang_system), "pt-BR" to "Português", "en" to "English").forEach { (tag, label) ->
+                        FilterChip(
+                            selected = state.settings.languageTag == tag,
+                            onClick = { onLanguageSelected(tag) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+
+        val probe = state.deviceProbe
+        if (probe != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+                border = BorderStroke(1.dp, BasColors.Line),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.probe_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BasColors.Text,
+                        )
+                        OutlinedButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null)
+                        }
+                    }
+                    if (probe.qmgDetected) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Warning, contentDescription = null, tint = BasColors.Warning)
+                            Text(
+                                text = stringResource(R.string.probe_qmg_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BasColors.Warning,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${probe.brand} ${probe.model} · Android ${probe.androidVersion} (SDK ${probe.sdkInt})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BasColors.TextSoft,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.probe_resolution_line,
+                            probe.resolution.ifBlank { "—" },
+                            probe.targets.size,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.Muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdaterCard(
+    state: BasUiState,
+    onCheckUpdates: () -> Unit,
+    onInstallApkUpdate: (ApkReleaseInfo) -> Unit,
+    onInstallModuleUpdate: (ModuleReleaseInfo) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+        border = BorderStroke(1.dp, BasColors.Line),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = BasColors.Accent)
+                Text(
+                    text = stringResource(R.string.updater_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BasColors.Text,
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_offline_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = BasColors.Muted,
+            )
+            Text(
+                text = stringResource(
+                    R.string.updater_versions_line,
+                    BuildConfig.VERSION_NAME,
+                    state.moduleStatus.installedVersion ?: state.bundledVersionName,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = BasColors.TextSoft,
+            )
+
+            when (val u = state.updateState) {
+                UpdateUiState.Idle -> Unit
+                UpdateUiState.Checking -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = BasColors.Accent)
+                }
+                UpdateUiState.UpToDate -> {
+                    Text(
+                        text = stringResource(R.string.updater_up_to_date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BasColors.Success,
+                    )
+                }
+                is UpdateUiState.Downloading -> {
+                    Text(
+                        text = "${u.label} (${(u.progress * 100).toInt()}%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.Accent,
+                    )
+                    LinearProgressIndicator(
+                        progress = { u.progress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = BasColors.Accent,
+                    )
+                }
+                is UpdateUiState.Error -> {
+                    Text(
+                        text = u.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.Danger,
+                    )
+                }
+                is UpdateUiState.Available -> {
+                    u.apkUpdate?.let { apk ->
+                        Button(
+                            onClick = { onInstallApkUpdate(apk) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BasColors.Accent,
+                                contentColor = BasColors.BgDeep,
+                            ),
+                        ) {
+                            Icon(Icons.Rounded.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.updater_download_apk, apk.versionName))
+                        }
+                        if (apk.changelog.isNotBlank()) {
+                            Text(apk.changelog, style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+                        }
+                    }
+                    u.moduleUpdate?.let { mod ->
+                        OutlinedButton(
+                            onClick = { onInstallModuleUpdate(mod) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.updater_download_module, mod.versionName))
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onCheckUpdates,
+                enabled = state.updateState !is UpdateUiState.Checking && state.updateState !is UpdateUiState.Downloading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.updater_check_now))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = BasColors.Text)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
