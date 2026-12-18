@@ -37,18 +37,19 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
 
-      - name: Build Signed Release APK (when keystore secrets are configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Build Signed Release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
-          export KEYSTORE_FILE="$PWD/release.keystore"
-          ./gradlew :app:assembleRelease
-          rm -f release.keystore
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
+            export KEYSTORE_FILE="$PWD/release.keystore"
+            ./gradlew :app:assembleRelease
+            rm -f release.keystore
+          fi
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
