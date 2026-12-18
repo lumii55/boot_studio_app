@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Boot Animation Studio</string>
-    <string name="app_tagline">Criador e Gerenciador Offline de Boot Animations</string>
+    <string name="app_tagline">Criador e Gerenciador de Boot Animations</string>
 
     <string name="nav_studio">Estúdio</string>
     <string name="nav_device">Celular</string>
@@ -9,9 +9,9 @@
     <string name="nav_settings">Ajustes</string>
 
     <string name="studio_title">Estúdio</string>
-    <string name="studio_subtitle">Crie e edite animações de inicialização 100% offline.</string>
+    <string name="studio_subtitle">Crie e edite animações de inicialização direto no celular.</string>
     <string name="studio_card_title">Começar uma nova animação</string>
-    <string name="studio_card_desc">Importe um vídeo, GIF, imagens ou um bootanimation.zip pronto direto do seu celular.</string>
+    <string name="studio_card_desc">Importe um vídeo, GIF, imagens ou um bootanimation.zip pronto.</string>
     <string name="studio_import_media">Vídeo / GIF / ZIP</string>
     <string name="studio_open_project">Abrir</string>
     <string name="studio_save_project">Salvar .basproject</string>
@@ -25,7 +25,7 @@
     <string name="studio_text_hint">Texto sobre a animação</string>
     <string name="studio_add_image">Adicionar imagem</string>
     <string name="studio_layers_empty">Nenhuma camada ainda. Adicione um texto ou logo para aparecer sobre a animação.</string>
-    <string name="studio_enable_audio">Ativar som no boot (audio.wav)</string>
+    <string name="studio_enable_audio">Ativar som no boot</string>
     <string name="studio_advanced_parts">Modo de Partes Avançadas</string>
     <string name="studio_add_part">Adicionar parte</string>
     <string name="studio_simple_parts_hint">O modo simples usa os 4 marcadores acima (Intro, Loop e Outro). Ative Partes Avançadas para controle completo.</string>
@@ -37,6 +37,14 @@
     <string name="studio_export_zip">Salvar .zip</string>
     <string name="studio_export_module">Módulo flashável</string>
 
+    <string name="timeline_fit">Ajustar</string>
+    <string name="marker_loop_end">Fim Loop</string>
+    <string name="layer_scale_label">Tamanho: %1$s</string>
+    <string name="layer_opacity_label">Opacidade: %1$d%%</string>
+    <string name="jpeg_quality_label">Qualidade JPEG: %1$d%%</string>
+    <string name="action_set_start">Início: %1$s</string>
+    <string name="action_set_end">Fim: %1$s</string>
+
     <string name="tool_sources">Mídias</string>
     <string name="tool_layers">Camadas</string>
     <string name="tool_audio">Áudio</string>
@@ -46,33 +54,32 @@
     <string name="audio_file">Arquivo de áudio</string>
 
     <string name="device_title">Celular</string>
-    <string name="device_subtitle">Conexão direta por root com o módulo mínimo do BAS.</string>
-    <string name="device_module_bundled">Módulo embutido: %1$s (código %2$d)</string>
+    <string name="device_subtitle">Gerencie e teste animações direto no celular.</string>
     <string name="device_quick_actions">Ações no Celular</string>
 
     <string name="root_checking">Verificando acesso root…</string>
-    <string name="root_checking_desc">Procurando Magisk, KernelSU ou APatch e o estado do módulo.</string>
-    <string name="root_not_granted_title">Modo Offline (Sem Root)</string>
-    <string name="root_not_granted_desc">Você ainda pode criar e exportar animações offline. Conceda root para instalar o módulo mínimo e aplicar animações direto no celular.</string>
-    <string name="module_not_installed_title">Instalar módulo mínimo</string>
-    <string name="module_not_installed_desc">Root detectado (%1$s). Instale o módulo mínimo %2$s para aplicar, testar na tela e alternar animações no boot.</string>
-    <string name="module_upgrade_legacy_title">Atualizar módulo antigo (v1.x)</string>
-    <string name="module_upgrade_legacy_desc">Módulo antigo encontrado. Atualize para o módulo mínimo v2 para tirar o servidor em segundo plano mantendo seu backup e sua animação atual.</string>
+    <string name="root_checking_desc">Procurando Magisk, KernelSU ou APatch.</string>
+    <string name="root_not_granted_title">Sem acesso Root</string>
+    <string name="root_not_granted_desc">Você ainda pode criar e exportar animações. Conceda root para instalar o módulo e aplicar animações direto no celular.</string>
+    <string name="module_not_installed_title">Instalar módulo do BAS</string>
+    <string name="module_not_installed_desc">Root detectado (%1$s). Instale o módulo %2$s para aplicar, testar na tela e alternar animações no boot.</string>
+    <string name="module_upgrade_legacy_title">Atualizar módulo do BAS</string>
+    <string name="module_upgrade_legacy_desc">Uma versão antiga do módulo foi encontrada. Atualize agora mantendo seu backup e sua animação atual.</string>
     <string name="module_pending_reboot_title">Reinício necessário</string>
-    <string name="module_pending_reboot_desc">O módulo mínimo foi instalado! Reinicie o celular para ativar.</string>
-    <string name="module_ready_title">Módulo mínimo ativo</string>
-    <string name="module_ready_desc">Conectado via %1$s · Módulo %2$s ativo sem consumir RAM em segundo plano.</string>
+    <string name="module_pending_reboot_desc">O módulo foi instalado! Reinicie o celular para ativar.</string>
+    <string name="module_ready_title">Módulo ativo</string>
+    <string name="module_ready_desc">Conectado via %1$s · Módulo %2$s ativo.</string>
 
-    <string name="banner_module_setup_title">Módulo mínimo pronto para instalar</string>
+    <string name="banner_module_setup_title">Instalar módulo do BAS</string>
     <string name="banner_module_setup_short">Instale a versão %1$s para aplicar animações direto</string>
     <string name="banner_reboot_short">Reinicie o celular para concluir a ativação</string>
 
     <string name="reboot_dialog_title">Módulo instalado!</string>
-    <string name="reboot_dialog_desc">Reinicie seu celular agora para ativar o módulo mínimo do BAS.</string>
+    <string name="reboot_dialog_desc">Reinicie seu celular agora para ativar o módulo do BAS.</string>
 
     <string name="action_request_root">Pedir Permissão Root</string>
-    <string name="action_install_module_now">Instalar Módulo Mínimo</string>
-    <string name="action_update_module_now">Atualizar Módulo Mínimo</string>
+    <string name="action_install_module_now">Instalar Módulo</string>
+    <string name="action_update_module_now">Atualizar Módulo</string>
     <string name="action_install_short">Instalar</string>
     <string name="action_reboot_now">Reiniciar Agora</string>
     <string name="action_reboot_later">Depois</string>
@@ -98,9 +105,11 @@
     <string name="action_pause">Pausar</string>
 
     <string name="pull_dialog_title">Puxar animação do celular</string>
-    <string name="pull_dialog_desc">Escolha se quer salvar o backup original de fábrica ou a animação ativa agora.</string>
-    <string name="pull_stock">Original de fábrica</string>
-    <string name="pull_current">Atual ativa</string>
+    <string name="pull_dialog_desc">Abra a animação do celular direto no Estúdio para editar ou salve uma cópia.</string>
+    <string name="pull_stock_editor">Editar original de fábrica no Estúdio</string>
+    <string name="pull_current_editor">Editar animação atual no Estúdio</string>
+    <string name="pull_stock">Salvar original de fábrica (.zip)</string>
+    <string name="pull_current">Salvar animação atual (.zip)</string>
 
     <string name="test_lab_title">Teste ao Vivo na Tela</string>
     <string name="test_lab_desc">Escolha um bootanimation.zip para ver rodando na tela por 15 segundos sem precisar reiniciar.</string>
@@ -138,7 +147,7 @@
     <string name="mode_sequential">Sequencial</string>
     <string name="mode_random">Aleatório</string>
     <string name="mode_shuffle">Embaralhado</string>
-    <string name="rotation_save_sync">Salvar e sincronizar módulo</string>
+    <string name="rotation_save_sync">Salvar e aplicar</string>
 
     <string name="queue_title">Fila de Boots (%1$d)</string>
     <string name="queue_priority_note">Ordem: Próximo boot fixo → Fila → Troca automática.</string>
@@ -149,17 +158,17 @@
     <string name="activity_empty">Nenhum boot automático registrado ainda.</string>
 
     <string name="settings_title">Saúde e Ajustes</string>
-    <string name="settings_subtitle">Diagnóstico do celular, integridade do módulo, idioma e atualizações.</string>
-    <string name="settings_offline_note">App 100% offline. A internet só é usada quando você verifica atualizações do app ou do módulo.</string>
+    <string name="settings_subtitle">Informações do celular, diagnóstico, idioma e atualizações.</string>
+    <string name="settings_offline_note">Verifique quando houver novas versões do app ou do módulo.</string>
     <string name="settings_preferences_title">Preferências</string>
     <string name="settings_auto_check_title">Verificar atualizações ao abrir</string>
-    <string name="settings_auto_check_desc">Procurar novas versões no GitHub automaticamente ao abrir o app.</string>
+    <string name="settings_auto_check_desc">Procurar novas versões automaticamente ao abrir o app.</string>
     <string name="settings_root_install_title">Instalar atualização do APK via root</string>
-    <string name="settings_root_install_desc">Instala o APK baixado direto com root, sem precisar abrir o instalador do Android.</string>
+    <string name="settings_root_install_desc">Instala o APK baixado direto sem precisar abrir o instalador do sistema.</string>
     <string name="settings_language_title">Idioma</string>
     <string name="lang_system">Sistema</string>
 
-    <string name="updater_title">Atualizações (App e Módulo)</string>
+    <string name="updater_title">Atualizações</string>
     <string name="updater_versions_line">App v%1$s · Módulo %2$s</string>
     <string name="updater_check_now">Verificar Atualizações</string>
     <string name="updater_up_to_date">Tudo já está atualizado.</string>
@@ -179,7 +188,22 @@
 
     <string name="health_title">Saúde e Armazenamento</string>
     <string name="health_path_changed_warning">O sistema Android mudou desde o último scan. Toque em Re-escanear na aba Celular.</string>
-    <string name="health_storage_summary">Total: %1$s · Backup original: %2$s · Objetos: %3$s</string>
+    <string name="health_storage_summary">Total: %1$s · Backup: %2$s · Biblioteca: %3$s</string>
     <string name="health_cleanup">Limpeza segura</string>
     <string name="health_export">Diagnóstico</string>
+
+    <string name="msg_import_failed">Não foi possível importar o arquivo escolhido.</string>
+    <string name="msg_audio_attached">Áudio adicionado: %1$s</string>
+    <string name="msg_project_saved">Projeto salvo (.basproject).</string>
+    <string name="msg_project_loaded">Projeto carregado.</string>
+    <string name="msg_project_invalid">Arquivo .basproject inválido.</string>
+    <string name="msg_export_failed">Não foi possível exportar a animação.</string>
+    <string name="msg_zip_exported">bootanimation.zip salvo!</string>
+    <string name="msg_module_exported">Módulo flashável salvo!</string>
+    <string name="msg_file_not_found">Arquivo da animação não encontrado.</string>
+    <string name="msg_preview_started">Prévia rodando na tela (15s).</string>
+    <string name="msg_preview_stopped">Prévia encerrada.</string>
+    <string name="msg_animation_applied">Animação aplicada! Reinicie para ver.</string>
+    <string name="msg_pull_failed">Não foi possível puxar a animação do celular.</string>
+    <string name="msg_pull_saved">Animação salva do celular.</string>
 </resources>

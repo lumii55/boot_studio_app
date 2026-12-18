@@ -11,7 +11,11 @@ object StandaloneModuleBuilder {
         outputModuleZip: File,
     ): File {
         require(bootAnimationZip.isFile) { "bootanimation.zip not found" }
-        val safeName = animationName.trim().ifBlank { "Custom Boot Animation" }.take(48)
+        val safeName = animationName
+            .replace(Regex("[\"'`\$\\\\\\r\\n]"), "")
+            .trim()
+            .ifBlank { "Custom Boot Animation" }
+            .take(48)
         val safeId = "bas_custom_" + safeName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "anim" }.take(24)
 
         val moduleProp = buildString {

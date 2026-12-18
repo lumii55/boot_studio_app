@@ -71,6 +71,7 @@ fun DeviceScreen(
     onReboot: () -> Unit,
     onInstallZip: (Uri) -> Unit,
     onPullAnimation: (Uri, Boolean) -> Unit,
+    onPullToStudio: (Boolean) -> Unit,
     onRescanPaths: () -> Unit,
     onRestoreDefault: () -> Unit,
     onRefreshLogs: () -> Unit,
@@ -104,28 +105,53 @@ fun DeviceScreen(
             onDismissRequest = { showPullChoice = false },
             containerColor = BasColors.SurfaceRaised,
             title = { Text(stringResource(R.string.pull_dialog_title), color = BasColors.Text) },
-            text = { Text(stringResource(R.string.pull_dialog_desc), color = BasColors.TextSoft) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        pullPreferStock = true
-                        showPullChoice = false
-                        savePullLauncher.launch("stock_bootanimation.zip")
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
-                ) {
-                    Text(stringResource(R.string.pull_stock))
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.pull_dialog_desc), color = BasColors.TextSoft)
+                    Button(
+                        onClick = {
+                            showPullChoice = false
+                            onPullToStudio(true)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                    ) {
+                        Text(stringResource(R.string.pull_stock_editor))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showPullChoice = false
+                            onPullToStudio(false)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.pull_current_editor))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pullPreferStock = true
+                            showPullChoice = false
+                            savePullLauncher.launch("stock_bootanimation.zip")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.pull_stock))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pullPreferStock = false
+                            showPullChoice = false
+                            savePullLauncher.launch("current_bootanimation.zip")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.pull_current))
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pullPreferStock = false
-                        showPullChoice = false
-                        savePullLauncher.launch("current_bootanimation.zip")
-                    }
-                ) {
-                    Text(stringResource(R.string.pull_current), color = BasColors.Accent2)
+            confirmButton = {
+                TextButton(onClick = { showPullChoice = false }) {
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )
@@ -511,16 +537,6 @@ private fun ModuleStatusCard(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = BasColors.TextSoft,
-            )
-
-            Text(
-                text = stringResource(
-                    R.string.device_module_bundled,
-                    state.bundledVersionName,
-                    state.bundledVersionCode,
-                ),
-                style = MaterialTheme.typography.labelLarge,
-                color = BasColors.Muted,
             )
 
             when {

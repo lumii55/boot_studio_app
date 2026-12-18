@@ -6,7 +6,7 @@
     <string name="nav_library">Bibliothèque</string>
     <string name="nav_settings">Paramètres</string>
     <string name="studio_title">Studio</string>
-    <string name="studio_subtitle">Créez et modifiez vos animations de démarrage 100% hors ligne.</string>
+    <string name="studio_subtitle">Créez et modifiez vos animations de démarrage sur votre téléphone.</string>
     <string name="studio_import_media">Vidéo / GIF / ZIP</string>
     <string name="studio_open_project">Ouvrir</string>
     <string name="studio_save_project">Enregistrer .basproject</string>
@@ -15,6 +15,7 @@
     <string name="studio_apply_phone">Appliquer au téléphone</string>
     <string name="studio_export_zip">Enregistrer .zip</string>
     <string name="studio_export_module">Module flashable</string>
+    <string name="timeline_fit">Ajuster</string>
     <string name="tool_sources">Sources</string>
     <string name="tool_layers">Calques</string>
     <string name="tool_audio">Audio</string>
@@ -22,7 +23,8 @@
     <string name="device_title">Appareil</string>
     <string name="device_quick_actions">Actions sur le téléphone</string>
     <string name="action_request_root">Accorder l\'accès Root</string>
-    <string name="action_install_module_now">Installer le module minimal</string>
+    <string name="action_install_module_now">Installer le module</string>
+    <string name="action_update_module_now">Mettre à jour le module</string>
     <string name="action_reboot_now">Redémarrer</string>
     <string name="action_reboot_later">Plus tard</string>
     <string name="action_install_zip">Installer bootanimation.zip</string>
@@ -38,7 +40,7 @@
     <string name="lib_tab_playlists">Playlists</string>
     <string name="lib_tab_automation">Rotation &amp; File</string>
     <string name="settings_title">Santé &amp; Paramètres</string>
-    <string name="updater_title">Mises à jour (App &amp; Module)</string>
+    <string name="updater_title">Mises à jour</string>
     <string name="updater_check_now">Vérifier les mises à jour</string>
     <string name="updater_up_to_date">Tout est à jour.</string>
     <string name="lang_system">Système</string>

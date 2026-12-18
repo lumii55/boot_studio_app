@@ -65,52 +65,54 @@ class BootAnimationExporter(
 
             var rendered = 0
             try {
-                StoredZipWriter(tempZip).use { writer ->
-                    writer.addStoredBytes("desc.txt", desc.toDescText().toByteArray(Charsets.UTF_8))
+                frameProvider.openSession().use { session ->
+                    StoredZipWriter(tempZip).use { writer ->
+                        writer.addStoredBytes("desc.txt", desc.toDescText().toByteArray(Charsets.UTF_8))
 
-                    partsToBuild.forEachIndexed { partIdx, part ->
-                        val count = plannedCounts[partIdx]
-                        val specificSource = part.sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
+                        partsToBuild.forEachIndexed { partIdx, part ->
+                            val count = plannedCounts[partIdx]
+                            val specificSource = part.sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
 
-                        for (frameIndex in 0 until count) {
-                            coroutineContext.ensureActive()
-                            val sampleTime = (part.startSec + frameIndex * frameStep).coerceAtMost(part.endSec)
-                            val rawBmp = if (specificSource != null) {
-                                frameProvider.extractSourceFrame(specificSource, sampleTime)
-                            } else {
-                                frameProvider.extractMasterFrame(project.sources, sampleTime)
-                            }
-                            val composed = FrameCompositor.composeFrame(
-                                sourceBitmap = rawBmp,
-                                outWidth = width,
-                                outHeight = height,
-                                framingMode = out.framingMode,
-                                focusX = out.focusX,
-                                focusY = out.focusY,
-                                layers = project.layers,
-                                timeSec = sampleTime,
-                            )
-                            rawBmp?.recycle()
-                            val encoded = FrameCompositor.encodeFrame(composed, out.format, out.jpegQuality)
-                            composed.recycle()
-
-                            val entryName = "${part.folder}/${frameIndex.toString().padStart(5, '0')}.$ext"
-                            writer.addStoredBytes(entryName, encoded)
-                            rendered++
-                            if (rendered % 3 == 0 || rendered == totalFrames) {
-                                onProgress(
-                                    ExportProgress(
-                                        fraction = (rendered.toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f),
-                                        renderedFrames = rendered,
-                                        totalFrames = totalFrames,
-                                    )
+                            for (frameIndex in 0 until count) {
+                                coroutineContext.ensureActive()
+                                val sampleTime = (part.startSec + frameIndex * frameStep).coerceAtMost(part.endSec)
+                                val rawBmp = if (specificSource != null) {
+                                    session.extractSourceFrame(specificSource, sampleTime, exact = true)
+                                } else {
+                                    session.extractMasterFrame(project.sources, sampleTime, exact = true)
+                                }
+                                val composed = FrameCompositor.composeFrame(
+                                    sourceBitmap = rawBmp,
+                                    outWidth = width,
+                                    outHeight = height,
+                                    framingMode = out.framingMode,
+                                    focusX = out.focusX,
+                                    focusY = out.focusY,
+                                    layers = project.layers,
+                                    timeSec = sampleTime,
                                 )
-                            }
-                        }
+                                rawBmp?.recycle()
+                                val encoded = FrameCompositor.encodeFrame(composed, out.format, out.jpegQuality)
+                                composed.recycle()
 
-                        val wavBytes = resolvePartAudio(project, part)
-                        if (wavBytes != null && wavBytes.isNotEmpty()) {
-                            writer.addStoredBytes("${part.folder}/audio.wav", wavBytes)
+                                val entryName = "${part.folder}/${frameIndex.toString().padStart(5, '0')}.$ext"
+                                writer.addStoredBytes(entryName, encoded)
+                                rendered++
+                                if (rendered % 3 == 0 || rendered == totalFrames) {
+                                    onProgress(
+                                        ExportProgress(
+                                            fraction = (rendered.toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f),
+                                            renderedFrames = rendered,
+                                            totalFrames = totalFrames,
+                                        )
+                                    )
+                                }
+                            }
+
+                            val wavBytes = resolvePartAudio(project, part)
+                            if (wavBytes != null && wavBytes.isNotEmpty()) {
+                                writer.addStoredBytes("${part.folder}/audio.wav", wavBytes)
+                            }
                         }
                     }
                 }

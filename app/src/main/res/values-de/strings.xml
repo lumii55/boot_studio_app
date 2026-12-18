@@ -6,7 +6,7 @@
     <string name="nav_library">Bibliothek</string>
     <string name="nav_settings">Einstellungen</string>
     <string name="studio_title">Studio</string>
-    <string name="studio_subtitle">Boot-Animationen 100% offline erstellen und bearbeiten.</string>
+    <string name="studio_subtitle">Boot-Animationen direkt auf dem Gerät erstellen und bearbeiten.</string>
     <string name="studio_import_media">Video / GIF / ZIP</string>
     <string name="studio_open_project">Öffnen</string>
     <string name="studio_save_project">.basproject speichern</string>
@@ -15,6 +15,7 @@
     <string name="studio_apply_phone">Auf Gerät anwenden</string>
     <string name="studio_export_zip">.zip speichern</string>
     <string name="studio_export_module">Flashbares Modul</string>
+    <string name="timeline_fit">Einpassen</string>
     <string name="tool_sources">Quellen</string>
     <string name="tool_layers">Ebenen</string>
     <string name="tool_audio">Audio</string>
@@ -22,7 +23,8 @@
     <string name="device_title">Gerät</string>
     <string name="device_quick_actions">Geräteaktionen</string>
     <string name="action_request_root">Root-Zugriff erlauben</string>
-    <string name="action_install_module_now">Minimalmodul installieren</string>
+    <string name="action_install_module_now">Modul installieren</string>
+    <string name="action_update_module_now">Modul aktualisieren</string>
     <string name="action_reboot_now">Jetzt neu starten</string>
     <string name="action_reboot_later">Später</string>
     <string name="action_install_zip">bootanimation.zip installieren</string>
@@ -38,7 +40,7 @@
     <string name="lib_tab_playlists">Playlists</string>
     <string name="lib_tab_automation">Rotation &amp; Warteschlange</string>
     <string name="settings_title">Status &amp; Einstellungen</string>
-    <string name="updater_title">Updates (App &amp; Modul)</string>
+    <string name="updater_title">Updates</string>
     <string name="updater_check_now">Nach Updates suchen</string>
     <string name="updater_up_to_date">Alles ist aktuell.</string>
     <string name="lang_system">System</string>

@@ -6,7 +6,7 @@
     <string name="nav_library">Libreria</string>
     <string name="nav_settings">Impostazioni</string>
     <string name="studio_title">Studio</string>
-    <string name="studio_subtitle">Crea e modifica animazioni di avvio 100% offline.</string>
+    <string name="studio_subtitle">Crea e modifica animazioni di avvio direttamente sul telefono.</string>
     <string name="studio_import_media">Video / GIF / ZIP</string>
     <string name="studio_open_project">Apri</string>
     <string name="studio_save_project">Salva .basproject</string>
@@ -15,6 +15,7 @@
     <string name="studio_apply_phone">Applica al telefono</string>
     <string name="studio_export_zip">Salva .zip</string>
     <string name="studio_export_module">Modulo flashabile</string>
+    <string name="timeline_fit">Adatta</string>
     <string name="tool_sources">Sorgenti</string>
     <string name="tool_layers">Livelli</string>
     <string name="tool_audio">Audio</string>
@@ -22,7 +23,8 @@
     <string name="device_title">Dispositivo</string>
     <string name="device_quick_actions">Azioni telefono</string>
     <string name="action_request_root">Concedi accesso Root</string>
-    <string name="action_install_module_now">Installa modulo minimo</string>
+    <string name="action_install_module_now">Installa modulo</string>
+    <string name="action_update_module_now">Aggiorna modulo</string>
     <string name="action_reboot_now">Riavvia ora</string>
     <string name="action_reboot_later">Dopo</string>
     <string name="action_install_zip">Installa bootanimation.zip</string>
@@ -38,7 +40,7 @@
     <string name="lib_tab_playlists">Playlist</string>
     <string name="lib_tab_automation">Rotazione e coda</string>
     <string name="settings_title">Salute e impostazioni</string>
-    <string name="updater_title">Aggiornamenti (App e Modulo)</string>
+    <string name="updater_title">Aggiornamenti</string>
     <string name="updater_check_now">Cerca aggiornamenti</string>
     <string name="updater_up_to_date">Tutto è aggiornato.</string>
     <string name="lang_system">Sistema</string>

@@ -2,13 +2,129 @@ package com.bootcreator.studio.core.media
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Movie
 import android.media.MediaMetadataRetriever
+import java.io.Closeable
 import java.io.File
 import java.util.UUID
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
 
+@Suppress("DEPRECATION")
+class MediaFrameSession : Closeable {
+    private val retrievers = mutableMapOf<String, MediaMetadataRetriever>()
+    private val movies = mutableMapOf<String, Pair<Movie, Int>>()
+    private val images = mutableMapOf<String, Bitmap>()
+    private val zipIndex = mutableMapOf<String, Pair<ZipFile, List<String>>>()
+
+    fun extractMasterFrame(
+        sources: List<StudioSource>,
+        masterTimeSec: Float,
+        maxDimension: Int? = null,
+        exact: Boolean = true,
+    ): Bitmap? {
+        if (sources.isEmpty()) return null
+        var acc = 0f
+        var chosen = sources.last()
+        var localTime = chosen.durationSec
+        for (src in sources) {
+            val end = acc + src.durationSec
+            if (masterTimeSec <= end + 0.0005f) {
+                chosen = src
+                localTime = (masterTimeSec - acc).coerceIn(0f, src.durationSec)
+                break
+            }
+            acc = end
+        }
+        return extractSourceFrame(chosen, localTime, maxDimension, exact)
+    }
+
+    fun extractSourceFrame(
+        source: StudioSource,
+        localTimeSec: Float,
+        maxDimension: Int? = null,
+        exact: Boolean = true,
+    ): Bitmap? {
+        val file = File(source.filePath)
+        if (!file.isFile) return null
+        val raw = when (source.type) {
+            SourceMediaType.VIDEO -> {
+                val retriever = retrievers.getOrPut(file.absolutePath) {
+                    MediaMetadataRetriever().apply { setDataSource(file.absolutePath) }
+                }
+                val timeUs = (localTimeSec.coerceAtLeast(0f) * 1_000_000L).toLong()
+                val opt = if (exact) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                runCatching {
+                    if (maxDimension != null) {
+                        retriever.getScaledFrameAtTime(timeUs, opt, maxDimension, maxDimension)
+                            ?: retriever.getFrameAtTime(timeUs, opt)
+                    } else {
+                        retriever.getFrameAtTime(timeUs, opt)
+                            ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    }
+                }.getOrNull()
+            }
+            SourceMediaType.GIF -> {
+                val pair = movies.getOrPut(file.absolutePath) {
+                    val bytes = file.readBytes()
+                    val m = Movie.decodeByteArray(bytes, 0, bytes.size)
+                        ?: return@extractSourceFrame BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    val dur = m.duration().takeIf { it > 0 }
+                        ?: GifFrameDecoder.parseHeaderAndDelays(bytes).durationMs.coerceAtLeast(100)
+                    m to dur
+                }
+                val (movie, dur) = pair
+                if (movie.width() <= 0 || movie.height() <= 0) return null
+                val t = if (dur > 0) ((localTimeSec * 1000f).roundToInt().coerceAtLeast(0) % dur) else 0
+                movie.setTime(t)
+                val bmp = Bitmap.createBitmap(movie.width(), movie.height(), Bitmap.Config.ARGB_8888)
+                movie.draw(Canvas(bmp), 0f, 0f)
+                bmp
+            }
+            SourceMediaType.IMAGE -> {
+                val cached = images.getOrPut(file.absolutePath) {
+                    BitmapFactory.decodeFile(file.absolutePath) ?: return@extractSourceFrame null
+                }
+                cached.copy(Bitmap.Config.ARGB_8888, false)
+            }
+            SourceMediaType.BOOTANIMATION_ZIP -> {
+                val (zip, frames) = zipIndex.getOrPut(file.absolutePath) {
+                    val zf = ZipFile(file)
+                    zf to MediaFrameProvider.indexZipFrames(zf)
+                }
+                if (frames.isEmpty()) return null
+                val idx = (localTimeSec * source.fps).roundToInt().coerceIn(0, frames.lastIndex)
+                val entry = zip.getEntry(frames[idx]) ?: return null
+                runCatching { zip.getInputStream(entry).use { BitmapFactory.decodeStream(it) } }.getOrNull()
+            }
+        } ?: return null
+
+        if (maxDimension != null && (raw.width > maxDimension || raw.height > maxDimension)) {
+            val scale = maxDimension.toFloat() / maxOf(raw.width, raw.height).toFloat()
+            val sw = (raw.width * scale).roundToInt().coerceAtLeast(1)
+            val sh = (raw.height * scale).roundToInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(raw, sw, sh, true)
+            if (scaled != raw) raw.recycle()
+            return scaled
+        }
+        return raw
+    }
+
+    override fun close() {
+        retrievers.values.forEach { runCatching { it.release() } }
+        retrievers.clear()
+        movies.clear()
+        images.values.forEach { if (!it.isRecycled) it.recycle() }
+        images.clear()
+        zipIndex.values.forEach { runCatching { it.first.close() } }
+        zipIndex.clear()
+    }
+}
+
 class MediaFrameProvider {
+
+    fun openSession(): MediaFrameSession = MediaFrameSession()
 
     fun probeSource(file: File, displayName: String, mimeHint: String? = null): StudioSource {
         val lower = displayName.lowercase()
@@ -104,7 +220,6 @@ class MediaFrameProvider {
 
         ZipFile(file).use { zip ->
             val descEntry = zip.getEntry("desc.txt")
-            val folders = mutableListOf<String>()
             if (descEntry != null) {
                 val lines = zip.getInputStream(descEntry).bufferedReader().readLines()
                     .map { it.trim() }
@@ -117,25 +232,15 @@ class MediaFrameProvider {
                         fps = (hdr[2].toIntOrNull() ?: fps).coerceIn(1, 120)
                     }
                 }
-                for (i in 1 until lines.size) {
-                    val tok = lines[i].split(Regex("\\s+"))
-                    if (tok.size >= 4 && tok[0] in setOf("p", "c", "f")) {
-                        folders += tok[3]
-                    }
-                }
             }
+            frameCount = indexZipFrames(zip).size
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val e = entries.nextElement()
-                if (e.isDirectory) continue
                 val lower = e.name.lowercase()
-                if (lower.endsWith("/audio.wav") || lower == "audio_conf.txt") {
+                if (!e.isDirectory && (lower.endsWith("/audio.wav") || lower == "audio_conf.txt")) {
                     hasAudio = true
-                } else if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
-                    val folder = e.name.substringBefore('/', "")
-                    if (folders.isEmpty() || folder in folders) {
-                        frameCount++
-                    }
+                    break
                 }
             }
         }
@@ -154,121 +259,51 @@ class MediaFrameProvider {
         )
     }
 
-    fun extractMasterFrame(
-        sources: List<StudioSource>,
-        masterTimeSec: Float,
-        maxDimension: Int? = null,
-    ): Bitmap? {
-        if (sources.isEmpty()) return null
-        var acc = 0f
-        var chosen = sources.last()
-        var localTime = chosen.durationSec
-        for (src in sources) {
-            val end = acc + src.durationSec
-            if (masterTimeSec <= end + 0.0005f) {
-                chosen = src
-                localTime = (masterTimeSec - acc).coerceIn(0f, src.durationSec)
-                break
-            }
-            acc = end
-        }
-        return extractSourceFrame(chosen, localTime, maxDimension)
-    }
-
-    fun extractSourceFrame(
-        source: StudioSource,
-        localTimeSec: Float,
-        maxDimension: Int? = null,
-    ): Bitmap? {
-        val file = File(source.filePath)
-        if (!file.isFile) return null
-        val raw = when (source.type) {
-            SourceMediaType.VIDEO -> {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(file.absolutePath)
-                    val timeUs = (localTimeSec.coerceAtLeast(0f) * 1_000_000L).toLong()
-                    if (maxDimension != null) {
-                        retriever.getScaledFrameAtTime(
-                            timeUs,
-                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                            maxDimension,
-                            maxDimension,
-                        ) ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    } else {
-                        retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-                            ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    }
-                } catch (_: Throwable) {
-                    null
-                } finally {
-                    runCatching { retriever.release() }
-                }
-            }
-            SourceMediaType.GIF -> GifFrameDecoder.decodeFrameAt(file, (localTimeSec * 1000f).roundToInt())
-            SourceMediaType.IMAGE -> BitmapFactory.decodeFile(file.absolutePath)
-            SourceMediaType.BOOTANIMATION_ZIP -> extractZipFrameAt(file, source.fps, localTimeSec)
-        } ?: return null
-
-        if (maxDimension != null && (raw.width > maxDimension || raw.height > maxDimension)) {
-            val scale = maxDimension.toFloat() / maxOf(raw.width, raw.height).toFloat()
-            val sw = (raw.width * scale).roundToInt().coerceAtLeast(1)
-            val sh = (raw.height * scale).roundToInt().coerceAtLeast(1)
-            val scaled = Bitmap.createScaledBitmap(raw, sw, sh, true)
-            if (scaled != raw) raw.recycle()
-            return scaled
-        }
-        return raw
-    }
-
-    fun extractFilmstrip(sources: List<StudioSource>, count: Int = 10): List<Bitmap> {
+    fun extractFilmstrip(sources: List<StudioSource>, count: Int = 16): List<Bitmap> {
         val total = sources.sumOf { it.durationSec.toDouble() }.toFloat()
         if (total <= 0f || count <= 0) return emptyList()
-        val result = mutableListOf<Bitmap>()
-        for (i in 0 until count) {
-            val t = if (count == 1) 0f else (i.toFloat() / (count - 1).toFloat()) * total
-            val bmp = extractMasterFrame(sources, t, maxDimension = 160)
-            if (bmp != null) result += bmp
+        return openSession().use { session ->
+            val result = mutableListOf<Bitmap>()
+            for (i in 0 until count) {
+                val t = if (count == 1) 0f else (i.toFloat() / (count - 1).toFloat()) * total
+                val bmp = session.extractMasterFrame(sources, t, maxDimension = 140, exact = false)
+                if (bmp != null) result += bmp
+            }
+            result
         }
-        return result
     }
 
-    private fun extractZipFrameAt(zipFile: File, fps: Int, localTimeSec: Float): Bitmap? {
-        return runCatching {
-            ZipFile(zipFile).use { zip ->
-                val orderedFrames = mutableListOf<String>()
-                val descEntry = zip.getEntry("desc.txt")
-                val partFolders = mutableListOf<String>()
-                if (descEntry != null) {
-                    zip.getInputStream(descEntry).bufferedReader().readLines()
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() && !it.startsWith("#") }
-                        .drop(1)
-                        .forEach { line ->
-                            val tok = line.split(Regex("\\s+"))
-                            if (tok.size >= 4 && tok[0] in setOf("p", "c", "f")) partFolders += tok[3]
-                        }
-                }
-                val byFolder = mutableMapOf<String, MutableList<String>>()
-                val entries = zip.entries()
-                while (entries.hasMoreElements()) {
-                    val e = entries.nextElement()
-                    if (e.isDirectory) continue
-                    val lower = e.name.lowercase()
-                    if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
-                        val folder = e.name.substringBefore('/', "")
-                        byFolder.getOrPut(folder) { mutableListOf() }.add(e.name)
+    companion object {
+        fun indexZipFrames(zip: ZipFile): List<String> {
+            val partFolders = mutableListOf<String>()
+            val descEntry = zip.getEntry("desc.txt")
+            if (descEntry != null) {
+                zip.getInputStream(descEntry).bufferedReader().readLines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("#") }
+                    .drop(1)
+                    .forEach { line ->
+                        val tok = line.split(Regex("\\s+"))
+                        if (tok.size >= 4 && tok[0] in setOf("p", "c", "f")) partFolders += tok[3]
                     }
-                }
-                val foldersToUse = if (partFolders.isNotEmpty()) partFolders else byFolder.keys.sorted()
-                for (folder in foldersToUse) {
-                    byFolder[folder]?.sorted()?.let { orderedFrames.addAll(it) }
-                }
-                if (orderedFrames.isEmpty()) return@use null
-                val idx = (localTimeSec * fps).roundToInt().coerceIn(0, orderedFrames.lastIndex)
-                val target = zip.getEntry(orderedFrames[idx]) ?: return@use null
-                zip.getInputStream(target).use { BitmapFactory.decodeStream(it) }
             }
-        }.getOrNull()
+            val byFolder = mutableMapOf<String, MutableList<String>>()
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val e = entries.nextElement()
+                if (e.isDirectory) continue
+                val lower = e.name.lowercase()
+                if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
+                    val folder = e.name.substringBefore('/', "")
+                    byFolder.getOrPut(folder) { mutableListOf() }.add(e.name)
+                }
+            }
+            val ordered = mutableListOf<String>()
+            val foldersToUse = if (partFolders.isNotEmpty()) partFolders else byFolder.keys.sorted()
+            for (folder in foldersToUse) {
+                byFolder[folder]?.sorted()?.let { ordered.addAll(it) }
+            }
+            return ordered
+        }
     }
 }

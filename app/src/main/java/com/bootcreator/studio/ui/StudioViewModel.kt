@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bootcreator.studio.R
 import com.bootcreator.studio.core.archive.BasProjectContainer
 import com.bootcreator.studio.core.archive.BootAnimationExporter
 import com.bootcreator.studio.core.archive.CompatibilityAnalyzer
@@ -18,11 +19,14 @@ import com.bootcreator.studio.core.media.CompositionLayer
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FrameCompositor
 import com.bootcreator.studio.core.media.MediaFrameProvider
+import com.bootcreator.studio.core.media.MediaFrameSession
 import com.bootcreator.studio.core.media.PartAudioMode
 import com.bootcreator.studio.core.media.SimpleMarkers
+import com.bootcreator.studio.core.media.SourceMediaType
 import com.bootcreator.studio.core.media.StudioOutputConfig
 import com.bootcreator.studio.core.media.StudioPart
 import com.bootcreator.studio.core.media.StudioProjectSnapshot
+import com.bootcreator.studio.ui.components.resolveActiveSourceSlice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,7 +57,8 @@ data class StudioUiState(
     val project: StudioProjectSnapshot = StudioProjectSnapshot(projectId = UUID.randomUUID().toString().take(12)),
     val playheadSec: Float = 0f,
     val isPlaying: Boolean = false,
-    val previewBitmap: Bitmap? = null,
+    val muted: Boolean = false,
+    val fallbackBitmap: Bitmap? = null,
     val filmstrip: List<Bitmap> = emptyList(),
     val selectedLayerId: String? = null,
     val canUndo: Boolean = false,
@@ -68,6 +73,7 @@ data class StudioUiState(
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val frameProvider = MediaFrameProvider()
+    private val previewSession = MediaFrameSession()
     private val exporter = BootAnimationExporter(frameProvider)
     private val projectRepository = ProjectRepository(application)
 
@@ -75,7 +81,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val redoStack = ArrayDeque<StudioProjectSnapshot>()
 
     private var previewJob: Job? = null
-    private var playbackJob: Job? = null
+    private var nonVideoPlaybackJob: Job? = null
     private var deviceResolutionHint: String? = null
     private var qmgHint: Boolean = false
 
@@ -102,6 +108,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    override fun onCleared() {
+        super.onCleared()
+        previewSession.close()
+    }
+
+    private fun str(resId: Int, vararg args: Any): String =
+        getApplication<Application>().getString(resId, *args)
+
     fun updateDeviceHints(resolution: String?, qmgDetected: Boolean) {
         deviceResolutionHint = resolution
         qmgHint = qmgDetected
@@ -110,6 +124,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearStatusMessage() {
         _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    fun toggleMuted() {
+        _uiState.update { it.copy(muted = !it.muted) }
     }
 
     fun newProject() {
@@ -128,13 +146,38 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 project = fresh,
                 playheadSec = 0f,
-                previewBitmap = null,
+                fallbackBitmap = null,
                 filmstrip = emptyList(),
                 selectedLayerId = null,
                 canUndo = false,
                 canRedo = false,
                 estimate = CompatibilityAnalyzer.analyze(fresh, deviceResolutionHint, qmgHint),
             )
+        }
+    }
+
+    fun importLocalFile(file: File, displayName: String, replaceExisting: Boolean = false) {
+        viewModelScope.launch {
+            if (replaceExisting) newProject()
+            _uiState.update { it.copy(busy = true) }
+            val projectId = _uiState.value.project.projectId.ifBlank { UUID.randomUUID().toString().take(12) }
+            val mediaDir = File(getApplication<Application>().filesDir, "studio_media/$projectId").apply { mkdirs() }
+            val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+            val dest = File(mediaDir, "${System.currentTimeMillis()}_$safeName")
+            val source = withContext(Dispatchers.IO) {
+                runCatching {
+                    file.copyTo(dest, overwrite = true)
+                    frameProvider.probeSource(dest, displayName, null)
+                }.getOrNull()
+            }
+            if (source == null) {
+                dest.delete()
+                _uiState.update { it.copy(busy = false, statusMessage = str(R.string.msg_import_failed)) }
+                return@launch
+            }
+            appendSources(projectId, listOf(source))
+            _uiState.update { it.copy(busy = false) }
+            rebuildFilmstripAndPreview()
         }
     }
 
@@ -164,38 +207,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             if (added.isEmpty()) {
-                _uiState.update { it.copy(busy = false, statusMessage = "Could not import selected media") }
+                _uiState.update { it.copy(busy = false, statusMessage = str(R.string.msg_import_failed)) }
                 return@launch
             }
-            val hadSources = _uiState.value.project.sources.isNotEmpty()
-            mutateProject { current ->
-                val newSources = current.sources + added
-                val total = newSources.sumOf { it.durationSec.toDouble() }.toFloat().coerceAtLeast(0.2f)
-                val newMarkers = if (!hadSources) {
-                    SimpleMarkers(
-                        introStart = 0f,
-                        loopStart = (total * 0.25f).coerceIn(0f, total),
-                        loopEnd = (total * 0.75f).coerceIn(0f, total),
-                        outroEnd = total,
-                    )
-                } else {
-                    current.markers.copy(outroEnd = total)
-                }
-                val newName = if (!hadSources) {
-                    added.first().name.substringBeforeLast('.').ifBlank { current.projectName }
-                } else {
-                    current.projectName
-                }
-                current.copy(
-                    projectId = projectId,
-                    projectName = newName,
-                    sources = newSources,
-                    markers = newMarkers,
-                    output = if (!hadSources) current.output.copy(fps = added.first().fps.coerceIn(1, 60)) else current.output,
-                )
-            }
+            appendSources(projectId, added)
             _uiState.update { it.copy(busy = false) }
             rebuildFilmstripAndPreview()
+        }
+    }
+
+    private fun appendSources(projectId: String, added: List<com.bootcreator.studio.core.media.StudioSource>) {
+        val hadSources = _uiState.value.project.sources.isNotEmpty()
+        mutateProject { current ->
+            val newSources = current.sources + added
+            val total = newSources.sumOf { it.durationSec.toDouble() }.toFloat().coerceAtLeast(0.2f)
+            val newMarkers = if (!hadSources) {
+                SimpleMarkers(
+                    introStart = 0f,
+                    loopStart = (total * 0.25f).coerceIn(0f, total),
+                    loopEnd = (total * 0.75f).coerceIn(0f, total),
+                    outroEnd = total,
+                )
+            } else {
+                current.markers.copy(outroEnd = total)
+            }
+            val newName = if (!hadSources) {
+                added.first().name.substringBeforeLast('.').ifBlank { current.projectName }
+            } else {
+                current.projectName
+            }
+            current.copy(
+                projectId = projectId,
+                projectName = newName,
+                sources = newSources,
+                markers = newMarkers,
+                output = if (!hadSources) current.output.copy(fps = added.first().fps.coerceIn(1, 60)) else current.output,
+            )
         }
     }
 
@@ -213,6 +260,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun removeSource(sourceId: String) {
+        stopPlayback()
         mutateProject { current ->
             val remaining = current.sources.filterNot { it.id == sourceId }
             val total = remaining.sumOf { it.durationSec.toDouble() }.toFloat()
@@ -229,11 +277,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         rebuildFilmstripAndPreview()
     }
 
+    fun onScrubStart() {
+        if (_uiState.value.isPlaying) {
+            stopPlayback()
+        }
+    }
+
     fun seekTo(timeSec: Float) {
         val total = _uiState.value.project.totalDurationSec.coerceAtLeast(0f)
         val clamped = timeSec.coerceIn(0f, total)
         _uiState.update { it.copy(playheadSec = clamped) }
-        schedulePreviewRender(clamped)
+        val active = resolveActiveSourceSlice(_uiState.value.project.sources, clamped)
+        if (active != null && active.source.type != SourceMediaType.VIDEO) {
+            scheduleFallbackRender(clamped)
+        }
+    }
+
+    fun onHardwarePlaybackTick(masterTimeSec: Float) {
+        val total = _uiState.value.project.totalDurationSec.coerceAtLeast(0f)
+        val clamped = masterTimeSec.coerceIn(0f, total)
+        _uiState.update { it.copy(playheadSec = clamped) }
+        val active = resolveActiveSourceSlice(_uiState.value.project.sources, clamped)
+        if (active != null && active.source.type != SourceMediaType.VIDEO && _uiState.value.isPlaying) {
+            ensureNonVideoTickerRunning()
+        }
     }
 
     fun togglePlayback() {
@@ -243,24 +310,40 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         val total = _uiState.value.project.totalDurationSec
         if (total <= 0.05f) return
-        _uiState.update { it.copy(isPlaying = true) }
-        playbackJob?.cancel()
-        playbackJob = viewModelScope.launch {
-            while (isActive) {
-                val fps = _uiState.value.project.output.fps.coerceIn(6, 24)
-                val step = 1f / fps.toFloat()
-                val current = _uiState.value.playheadSec
-                val next = if (current + step >= total) 0f else current + step
+        val startAt = if (_uiState.value.playheadSec >= total - 0.05f) 0f else _uiState.value.playheadSec
+        _uiState.update { it.copy(playheadSec = startAt, isPlaying = true) }
+        val active = resolveActiveSourceSlice(_uiState.value.project.sources, startAt)
+        if (active != null && active.source.type != SourceMediaType.VIDEO) {
+            ensureNonVideoTickerRunning()
+        }
+    }
+
+    private fun ensureNonVideoTickerRunning() {
+        if (nonVideoPlaybackJob?.isActive == true) return
+        nonVideoPlaybackJob = viewModelScope.launch {
+            var lastTickNs = System.nanoTime()
+            while (isActive && _uiState.value.isPlaying) {
+                val nowNs = System.nanoTime()
+                val dt = ((nowNs - lastTickNs) / 1_000_000_000f).coerceIn(0.01f, 0.1f)
+                lastTickNs = nowNs
+                val state = _uiState.value
+                val total = state.project.totalDurationSec.coerceAtLeast(0.1f)
+                val active = resolveActiveSourceSlice(state.project.sources, state.playheadSec)
+                if (active == null || active.source.type == SourceMediaType.VIDEO) {
+                    delay(32L)
+                    continue
+                }
+                val next = if (state.playheadSec + dt >= total) 0f else state.playheadSec + dt
                 _uiState.update { it.copy(playheadSec = next) }
-                renderPreviewImmediate(next)
-                delay((1000L / fps).coerceAtLeast(45L))
+                renderFallbackImmediate(next)
+                delay(33L)
             }
         }
     }
 
     fun stopPlayback() {
-        playbackJob?.cancel()
-        playbackJob = null
+        nonVideoPlaybackJob?.cancel()
+        nonVideoPlaybackJob = null
         _uiState.update { it.copy(isPlaying = false) }
     }
 
@@ -271,7 +354,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val m = current.markers
             val updated = when (slot) {
                 MarkerSlot.INTRO_START -> m.copy(
-                    introStart = t.coerceIn(0f, m.loopStart.coerceAtLeast(t).coerceAtMost(total)),
+                    introStart = t.coerceIn(0f, total),
                     loopStart = maxOf(m.loopStart, t).coerceAtMost(total),
                     loopEnd = maxOf(m.loopEnd, t).coerceAtMost(total),
                     outroEnd = maxOf(m.outroEnd, t).coerceAtMost(total),
@@ -416,7 +499,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         )
         mutateProject { it.copy(layers = it.layers + layer) }
         _uiState.update { it.copy(selectedLayerId = layer.id) }
-        schedulePreviewRender(_uiState.value.playheadSec)
     }
 
     fun addImageLayerFromUri(uri: Uri) {
@@ -447,7 +529,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             mutateProject { it.copy(layers = it.layers + layer) }
             _uiState.update { it.copy(selectedLayerId = layer.id) }
-            schedulePreviewRender(_uiState.value.playheadSec)
         }
     }
 
@@ -455,7 +536,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         mutateProject { current ->
             current.copy(layers = current.layers.map { if (it.id == updated.id) updated else it })
         }
-        schedulePreviewRender(_uiState.value.playheadSec)
     }
 
     fun removeLayer(id: String) {
@@ -465,7 +545,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.selectedLayerId == id) {
             _uiState.update { it.copy(selectedLayerId = null) }
         }
-        schedulePreviewRender(_uiState.value.playheadSec)
     }
 
     fun dragPreview(dxFraction: Float, dyFraction: Float) {
@@ -536,13 +615,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 current.copy(audio = updated)
             }
-            _uiState.update { it.copy(statusMessage = "Audio attached: $name") }
+            _uiState.update { it.copy(statusMessage = str(R.string.msg_audio_attached, name)) }
         }
     }
 
     fun updateOutput(transform: (StudioOutputConfig) -> StudioOutputConfig) {
         mutateProject { current -> current.copy(output = transform(current.output)) }
-        schedulePreviewRender(_uiState.value.playheadSec)
+        val active = resolveActiveSourceSlice(_uiState.value.project.sources, _uiState.value.playheadSec)
+        if (active != null && active.source.type != SourceMediaType.VIDEO) {
+            scheduleFallbackRender(_uiState.value.playheadSec)
+        }
     }
 
     fun undo() {
@@ -573,7 +655,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update {
                 it.copy(
                     busy = false,
-                    statusMessage = if (result.isSuccess) "Project saved (.basproject)" else result.exceptionOrNull()?.message,
+                    statusMessage = if (result.isSuccess) str(R.string.msg_project_saved) else result.exceptionOrNull()?.message,
                 )
             }
         }
@@ -581,6 +663,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openBasProjectFromUri(uri: Uri) {
         viewModelScope.launch {
+            stopPlayback()
             _uiState.update { it.copy(busy = true) }
             val tmp = File(getApplication<Application>().cacheDir, "imports/open_${System.currentTimeMillis()}.basproject")
             tmp.parentFile?.mkdirs()
@@ -596,19 +679,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             tmp.delete()
             if (opened.isFailure) {
                 _uiState.update {
-                    it.copy(busy = false, statusMessage = opened.exceptionOrNull()?.message ?: "Invalid .basproject file")
+                    it.copy(busy = false, statusMessage = opened.exceptionOrNull()?.message ?: str(R.string.msg_project_invalid))
                 }
                 return@launch
             }
             undoStack.clear()
             redoStack.clear()
             applySnapshotWithoutPush(opened.getOrThrow())
-            _uiState.update { it.copy(busy = false, statusMessage = "Project loaded") }
+            _uiState.update { it.copy(busy = false, statusMessage = str(R.string.msg_project_loaded)) }
             rebuildFilmstripAndPreview()
         }
     }
 
     fun openRecentProject(entity: SavedProjectEntity) {
+        stopPlayback()
         val decoded = projectRepository.decodeSnapshot(entity) ?: return
         undoStack.clear()
         redoStack.clear()
@@ -635,7 +719,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         busy = false,
                         exportProgress = null,
-                        statusMessage = built.exceptionOrNull()?.message ?: "Export failed",
+                        statusMessage = built.exceptionOrNull()?.message ?: str(R.string.msg_export_failed),
                     )
                 }
                 return@launch
@@ -670,7 +754,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     busy = false,
                     exportProgress = null,
                     statusMessage = if (saved.isSuccess) {
-                        if (asFlashableModule) "Flashable Magisk module exported!" else "bootanimation.zip exported!"
+                        str(if (asFlashableModule) R.string.msg_module_exported else R.string.msg_zip_exported)
                     } else {
                         saved.exceptionOrNull()?.message
                     },
@@ -693,7 +777,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 onBuilt(outZip, proj.output.name.ifBlank { proj.projectName })
             } else {
                 outZip.delete()
-                _uiState.update { it.copy(statusMessage = built.exceptionOrNull()?.message ?: "Build failed") }
+                _uiState.update { it.copy(statusMessage = built.exceptionOrNull()?.message ?: str(R.string.msg_export_failed)) }
             }
         }
     }
@@ -732,32 +816,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private fun rebuildFilmstripAndPreview() {
         val sources = _uiState.value.project.sources
         if (sources.isEmpty()) {
-            _uiState.update { it.copy(filmstrip = emptyList(), previewBitmap = null) }
+            _uiState.update { it.copy(filmstrip = emptyList(), fallbackBitmap = null) }
             return
         }
         viewModelScope.launch {
-            val strip = withContext(Dispatchers.IO) { frameProvider.extractFilmstrip(sources, count = 8) }
+            val strip = withContext(Dispatchers.IO) { frameProvider.extractFilmstrip(sources, count = 16) }
             _uiState.update { it.copy(filmstrip = strip) }
-            renderPreviewImmediate(_uiState.value.playheadSec)
+            val active = resolveActiveSourceSlice(sources, _uiState.value.playheadSec)
+            if (active != null && active.source.type != SourceMediaType.VIDEO) {
+                renderFallbackImmediate(_uiState.value.playheadSec)
+            }
         }
     }
 
-    private fun schedulePreviewRender(timeSec: Float) {
+    private fun scheduleFallbackRender(timeSec: Float) {
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
-            delay(35L)
-            renderPreviewImmediate(timeSec)
+            delay(16L)
+            renderFallbackImmediate(timeSec)
         }
     }
 
-    private suspend fun renderPreviewImmediate(timeSec: Float) {
+    private suspend fun renderFallbackImmediate(timeSec: Float) {
         val proj = _uiState.value.project
         if (proj.sources.isEmpty()) return
         val rendered = withContext(Dispatchers.IO) {
             val ratio = proj.output.width.toFloat() / proj.output.height.coerceAtLeast(1).toFloat()
             val previewH = 420
             val previewW = (previewH * ratio).toInt().coerceIn(140, 560)
-            val raw = frameProvider.extractMasterFrame(proj.sources, timeSec, maxDimension = 560)
+            val raw = previewSession.extractMasterFrame(proj.sources, timeSec, maxDimension = 560, exact = false)
             val composed = FrameCompositor.composeFrame(
                 sourceBitmap = raw,
                 outWidth = previewW,
@@ -765,13 +852,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 framingMode = proj.output.framingMode,
                 focusX = proj.output.focusX,
                 focusY = proj.output.focusY,
-                layers = proj.layers,
+                layers = emptyList(),
                 timeSec = timeSec,
             )
             raw?.recycle()
             composed
         }
-        _uiState.update { it.copy(previewBitmap = rendered) }
+        _uiState.update { it.copy(fallbackBitmap = rendered) }
     }
 
     private fun resolveDisplayName(uri: Uri): String? {

@@ -6,7 +6,7 @@
     <string name="nav_library">Biblioteca</string>
     <string name="nav_settings">Ajustes</string>
     <string name="studio_title">Estudio</string>
-    <string name="studio_subtitle">Crea y edita animaciones de arranque 100% sin conexión.</string>
+    <string name="studio_subtitle">Crea y edita animaciones de arranque directamente en tu teléfono.</string>
     <string name="studio_import_media">Video / GIF / ZIP</string>
     <string name="studio_open_project">Abrir</string>
     <string name="studio_save_project">Guardar .basproject</string>
@@ -20,7 +20,7 @@
     <string name="studio_text_hint">Texto superpuesto</string>
     <string name="studio_add_image">Añadir imagen</string>
     <string name="studio_layers_empty">Aún no hay capas. Añade texto o un logotipo sobre tu animación.</string>
-    <string name="studio_enable_audio">Activar sonido de arranque (audio.wav)</string>
+    <string name="studio_enable_audio">Activar sonido de arranque</string>
     <string name="studio_advanced_parts">Modo de partes avanzadas</string>
     <string name="studio_add_part">Añadir parte</string>
     <string name="studio_output_title">Salida y exportación</string>
@@ -30,6 +30,7 @@
     <string name="studio_apply_phone">Aplicar al teléfono</string>
     <string name="studio_export_zip">Guardar .zip</string>
     <string name="studio_export_module">Módulo flasheable</string>
+    <string name="timeline_fit">Ajustar</string>
     <string name="tool_sources">Fuentes</string>
     <string name="tool_layers">Capas</string>
     <string name="tool_audio">Audio</string>
@@ -38,11 +39,11 @@
     <string name="audio_from_video">Del video</string>
     <string name="audio_file">Archivo</string>
     <string name="device_title">Dispositivo</string>
-    <string name="device_subtitle">Puente root directo con el módulo mínimo de BAS.</string>
+    <string name="device_subtitle">Gestiona y prueba animaciones en tu teléfono.</string>
     <string name="device_quick_actions">Acciones del teléfono</string>
     <string name="action_request_root">Conceder acceso Root</string>
-    <string name="action_install_module_now">Instalar módulo mínimo</string>
-    <string name="action_update_module_now">Actualizar módulo mínimo</string>
+    <string name="action_install_module_now">Instalar módulo</string>
+    <string name="action_update_module_now">Actualizar módulo</string>
     <string name="action_reboot_now">Reiniciar ahora</string>
     <string name="action_reboot_later">Más tarde</string>
     <string name="action_install_zip">Instalar bootanimation.zip</string>
@@ -59,7 +60,7 @@
     <string name="lib_tab_playlists">Listas</string>
     <string name="lib_tab_automation">Rotación y cola</string>
     <string name="settings_title">Salud y ajustes</string>
-    <string name="updater_title">Actualizaciones (App y Módulo)</string>
+    <string name="updater_title">Actualizaciones</string>
     <string name="updater_check_now">Buscar actualizaciones</string>
     <string name="updater_up_to_date">Todo está actualizado.</string>
     <string name="lang_system">Sistema</string>

@@ -180,6 +180,16 @@ fun BasShellScreen(
                         onReboot = appViewModel::rebootDevice,
                         onInstallZip = appViewModel::installZipFromUri,
                         onPullAnimation = appViewModel::pullAnimationToUri,
+                        onPullToStudio = { preferStock ->
+                            appViewModel.pullAnimationForStudio(preferStock) { file, label ->
+                                studioViewModel.importLocalFile(file, label, replaceExisting = true)
+                                navController.navigate(BasDestination.STUDIO.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
                         onRescanPaths = appViewModel::rescanPaths,
                         onRestoreDefault = appViewModel::restoreDefaultAnimation,
                         onRefreshLogs = appViewModel::refreshLogs,

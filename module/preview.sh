@@ -35,7 +35,11 @@ count_global_mounts() {
     run_global /system/bin/cat /proc/self/mountinfo 2>/dev/null | awk -v t="$TARGET" '$5 == t { c++ } END { print c + 0 }'
 }
 
-stop_preview() {
+is_bootanim_running() {
+    [ "$(/system/bin/getprop init.svc.bootanim 2>/dev/null)" = "running" ]
+}
+
+cleanup_mounts_silent() {
     if [ -f "$PID_FILE" ]; then
         WPID="$(cat "$PID_FILE" 2>/dev/null)"
         case "$WPID" in
@@ -63,7 +67,10 @@ stop_preview() {
             rm -f "$MODDIR$TARGET.bas-preview" "$MODDIR$TARGET.bas-preview.tmp" 2>/dev/null || true
         done < "$CACHE_FILE"
     fi
+}
 
+stop_preview() {
+    cleanup_mounts_silent
     exit 0
 }
 
@@ -88,12 +95,16 @@ start_preview() {
     fi
 
     if [ -f "$MARKER_FILE" ]; then
-        echo "ERROR: Preview already active."
-        exit 2
+        if is_bootanim_running; then
+            echo "ERROR: Preview already active."
+            exit 2
+        fi
+        cleanup_mounts_silent
     fi
 
     FIRST_PATH=""
-    MOUNTED_LIST=""
+    TARGETS_TMP="$MODDIR/.preview_targets.$$"
+    : > "$TARGETS_TMP"
 
     while IFS= read -r TARGET || [ -n "$TARGET" ]; do
         [ -n "$TARGET" ] || continue
@@ -102,28 +113,32 @@ start_preview() {
             if [ -z "$FIRST_PATH" ]; then
                 FIRST_PATH="$TARGET"
             fi
-            MOUNTED_LIST="${MOUNTED_LIST}${TARGET}
-"
+            printf '%s\n' "$TARGET" >> "$TARGETS_TMP"
         fi
     done < "$CACHE_FILE"
 
     if [ -z "$FIRST_PATH" ]; then
+        rm -f "$TARGETS_TMP"
         echo "ERROR: No live bootanimation target found in global mount namespace."
         exit 1
     fi
 
     SHADOW="$MODDIR$FIRST_PATH.bas-preview"
     SHADOW_TMP="$SHADOW.tmp"
-    mkdir -p "$(dirname "$SHADOW")" || exit 1
+    mkdir -p "$(dirname "$SHADOW")" || {
+        rm -f "$TARGETS_TMP"
+        exit 1
+    }
     rm -f "$SHADOW_TMP" "$SHADOW"
     if ! cp -f "$SOURCE_ZIP" "$SHADOW_TMP"; then
+        rm -f "$TARGETS_TMP"
         echo "ERROR: Could not stage preview file."
         exit 1
     fi
     chmod 644 "$SHADOW_TMP" 2>/dev/null || true
     chcon u:object_r:system_file:s0 "$SHADOW_TMP" 2>/dev/null || true
     mv -f "$SHADOW_TMP" "$SHADOW" || {
-        rm -f "$SHADOW_TMP"
+        rm -f "$SHADOW_TMP" "$TARGETS_TMP"
         echo "ERROR: Could not commit preview shadow file."
         exit 1
     }
@@ -131,28 +146,33 @@ start_preview() {
     : > "$MARKER_FILE"
     chmod 600 "$MARKER_FILE" 2>/dev/null || true
 
-    printf '%s' "$MOUNTED_LIST" | while IFS= read -r TARGET; do
+    MOUNT_FAILED=0
+    while IFS= read -r TARGET || [ -n "$TARGET" ]; do
         [ -n "$TARGET" ] || continue
         BEFORE="$(count_global_mounts "$TARGET")"
         if ! run_global /system/bin/mount -o bind "$SHADOW" "$TARGET" 2>/dev/null; then
-            echo "MOUNT_FAIL" > "$MARKER_FILE.err"
-            exit 1
+            MOUNT_FAILED=1
+            break
         fi
         printf '%s\n' "$TARGET" >> "$MARKER_FILE"
         AFTER="$(count_global_mounts "$TARGET")"
         if [ "$AFTER" -le "$BEFORE" ] || ! run_global /system/bin/cmp -s "$SHADOW" "$TARGET" 2>/dev/null; then
-            echo "VERIFY_FAIL" > "$MARKER_FILE.err"
-            exit 1
+            MOUNT_FAILED=1
+            break
         fi
-    done
+    done < "$TARGETS_TMP"
+    rm -f "$TARGETS_TMP"
 
-    if [ -f "$MARKER_FILE.err" ]; then
-        rm -f "$MARKER_FILE.err"
-        stop_preview_error "ERROR: Failed to bind-mount preview in global namespace."
+    if [ "$MOUNT_FAILED" -ne 0 ]; then
+        cleanup_mounts_silent
+        echo "ERROR: Failed to bind-mount preview in global namespace."
+        exit 1
     fi
 
     if ! /system/bin/setprop ctl.start bootanim 2>/dev/null; then
-        stop_preview_error "ERROR: Failed to start bootanim service."
+        cleanup_mounts_silent
+        echo "ERROR: Failed to start bootanim service."
+        exit 1
     fi
 
     (
@@ -165,22 +185,14 @@ start_preview() {
     exit 0
 }
 
-stop_preview_error() {
-    MSG="$1"
-    if [ -f "$MARKER_FILE" ]; then
-        while IFS= read -r TARGET || [ -n "$TARGET" ]; do
-            [ -n "$TARGET" ] || continue
-            run_global /system/bin/umount "$TARGET" 2>/dev/null || run_global /system/bin/umount -l "$TARGET" 2>/dev/null || true
-        done < "$MARKER_FILE"
-        rm -f "$MARKER_FILE"
-    fi
-    echo "$MSG"
-    exit 1
-}
-
 status_preview() {
     if [ -f "$MARKER_FILE" ]; then
-        echo "ACTIVE=1"
+        if is_bootanim_running; then
+            echo "ACTIVE=1"
+        else
+            cleanup_mounts_silent
+            echo "ACTIVE=0"
+        fi
     else
         echo "ACTIVE=0"
     fi

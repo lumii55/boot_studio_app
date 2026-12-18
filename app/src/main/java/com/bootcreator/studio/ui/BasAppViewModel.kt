@@ -357,6 +357,17 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private var previewTimeoutJob: kotlinx.coroutines.Job? = null
+
+    private fun schedulePreviewAutoReset() {
+        previewTimeoutJob?.cancel()
+        previewTimeoutJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(15_500L)
+            val stillActive = rootBridge.isPreviewActive()
+            _uiState.update { it.copy(previewActive = stillActive) }
+        }
+    }
+
     fun startStagedPreview() {
         val staged = _uiState.value.stagedAnimation ?: return
         previewZipFile(staged.file)
@@ -365,7 +376,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     fun previewZipFile(zipFile: File) {
         viewModelScope.launch {
             if (!zipFile.isFile) {
-                _uiState.update { it.copy(bannerMessage = "Animation file not found") }
+                _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_file_not_found)) }
                 return@launch
             }
             _uiState.update { it.copy(busyAction = true) }
@@ -374,13 +385,15 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     previewActive = res.success,
-                    bannerMessage = if (res.success) "Live preview running (15s)" else res.output,
+                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_preview_started) else res.output,
                 )
             }
+            if (res.success) schedulePreviewAutoReset()
         }
     }
 
     fun stopPreview() {
+        previewTimeoutJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val res = rootBridge.stopPreview()
@@ -388,7 +401,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     previewActive = false,
-                    bannerMessage = if (res.success) "Preview stopped" else res.output,
+                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_preview_stopped) else res.output,
                 )
             }
         }
@@ -406,7 +419,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         busyAction = false,
                         deviceProbe = probe ?: it.deviceProbe,
-                        bannerMessage = "Staged animation applied!",
+                        bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_animation_applied),
                     )
                 }
             } else {
@@ -421,6 +434,24 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(stagedAnimation = null) }
     }
 
+    fun pullAnimationForStudio(preferStockBackup: Boolean, onPulled: (File, String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val label = if (preferStockBackup) "stock_bootanimation.zip" else "current_bootanimation.zip"
+            val tempOut = File(getApplication<Application>().cacheDir, "exports/$label")
+            tempOut.parentFile?.mkdirs()
+            val res = rootBridge.pullAnimationTo(tempOut, preferStockBackup)
+            _uiState.update { it.copy(busyAction = false) }
+            if (res.success && tempOut.isFile) {
+                onPulled(tempOut, label)
+            } else {
+                _uiState.update {
+                    it.copy(bannerMessage = res.output.ifBlank { getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_failed) })
+                }
+            }
+        }
+    }
+
     fun pullAnimationToUri(destUri: Uri, preferStockBackup: Boolean) {
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
@@ -431,7 +462,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        bannerMessage = res.output.ifBlank { "Could not pull animation from phone" },
+                        bannerMessage = res.output.ifBlank { getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_failed) },
                     )
                 }
                 return@launch
@@ -447,7 +478,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update {
                 it.copy(
                     busyAction = false,
-                    bannerMessage = if (copied.isSuccess) "Animation saved from phone" else copied.exceptionOrNull()?.message,
+                    bannerMessage = if (copied.isSuccess) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_saved) else copied.exceptionOrNull()?.message,
                 )
             }
         }

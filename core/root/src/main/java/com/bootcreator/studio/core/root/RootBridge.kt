@@ -248,9 +248,23 @@ class RootBridge {
         resetShuffleBag: Boolean = false,
     ): RootCommandResult = withContext(Dispatchers.IO) {
         val autoDir = "$MODULE_DIR/automation"
+        val confPath = "$autoDir/rotation.conf"
+        val effectiveConf = if (!resetShuffleBag) {
+            val prevRes = Shell.cmd("if [ -f ${shellQuote(confPath)} ]; then grep '^LAST_INDEX=' ${shellQuote(confPath)} | tail -n 1; fi").exec()
+            val prevLine = prevRes.out.firstOrNull()?.trim()
+            if (prevLine != null && prevLine.startsWith("LAST_INDEX=")) {
+                rotationConf.lines().joinToString("\n") { line ->
+                    if (line.startsWith("LAST_INDEX=")) prevLine else line
+                }
+            } else {
+                rotationConf
+            }
+        } else {
+            rotationConf
+        }
         val cmds = mutableListOf(
             "mkdir -p ${shellQuote(autoDir)}",
-            writeTextCommand("$autoDir/rotation.conf", rotationConf),
+            writeTextCommand(confPath, effectiveConf),
             writeTextCommand("$autoDir/rotation_pool.tsv", poolTsv),
             writeTextCommand("$autoDir/queue.tsv", queueTsv),
         )

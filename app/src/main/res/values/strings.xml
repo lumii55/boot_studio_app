@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Boot Animation Studio</string>
-    <string name="app_tagline">Offline Boot Animation Creator &amp; Manager</string>
+    <string name="app_tagline">Boot Animation Creator &amp; Manager</string>
 
     <string name="nav_studio">Studio</string>
     <string name="nav_device">Device</string>
@@ -9,9 +9,9 @@
     <string name="nav_settings">Settings</string>
 
     <string name="studio_title">Studio</string>
-    <string name="studio_subtitle">Create and edit boot animations 100% offline.</string>
+    <string name="studio_subtitle">Create and edit boot animations right on your phone.</string>
     <string name="studio_card_title">Start a new animation</string>
-    <string name="studio_card_desc">Import a video, GIF, image sequence, or existing bootanimation.zip right on your phone.</string>
+    <string name="studio_card_desc">Import a video, GIF, image sequence, or existing bootanimation.zip.</string>
     <string name="studio_import_media">Video / GIF / ZIP</string>
     <string name="studio_open_project">Open</string>
     <string name="studio_save_project">Save .basproject</string>
@@ -25,7 +25,7 @@
     <string name="studio_text_hint">Overlay text</string>
     <string name="studio_add_image">Add image</string>
     <string name="studio_layers_empty">No overlay layers yet. Add text or a logo to display over your animation.</string>
-    <string name="studio_enable_audio">Enable boot audio (audio.wav)</string>
+    <string name="studio_enable_audio">Enable boot sound</string>
     <string name="studio_advanced_parts">Advanced Parts mode</string>
     <string name="studio_add_part">Add part</string>
     <string name="studio_simple_parts_hint">Simple mode uses the 4 markers above (Intro, Loop, Outro). Enable Advanced Parts for full control.</string>
@@ -37,6 +37,14 @@
     <string name="studio_export_zip">Save .zip</string>
     <string name="studio_export_module">Flashable module</string>
 
+    <string name="timeline_fit">Fit</string>
+    <string name="marker_loop_end">Loop End</string>
+    <string name="layer_scale_label">Scale: %1$s</string>
+    <string name="layer_opacity_label">Opacity: %1$d%%</string>
+    <string name="jpeg_quality_label">JPEG Quality: %1$d%%</string>
+    <string name="action_set_start">Start: %1$s</string>
+    <string name="action_set_end">End: %1$s</string>
+
     <string name="tool_sources">Sources</string>
     <string name="tool_layers">Layers</string>
     <string name="tool_audio">Audio</string>
@@ -46,33 +54,32 @@
     <string name="audio_file">Audio file</string>
 
     <string name="device_title">Device</string>
-    <string name="device_subtitle">Direct root bridge with the minimal BAS module.</string>
-    <string name="device_module_bundled">Bundled module: %1$s (code %2$d)</string>
+    <string name="device_subtitle">Manage and preview boot animations on your phone.</string>
     <string name="device_quick_actions">Phone Actions</string>
 
     <string name="root_checking">Checking root access…</string>
-    <string name="root_checking_desc">Detecting Magisk, KernelSU or APatch and module status.</string>
-    <string name="root_not_granted_title">Offline Studio Mode (No Root)</string>
-    <string name="root_not_granted_desc">You can still create and export boot animations offline. Grant root access to install the minimal module and apply animations directly.</string>
-    <string name="module_not_installed_title">Install minimal module</string>
-    <string name="module_not_installed_desc">Root detected (%1$s). Flash the minimal %2$s module so BAS can apply, preview and rotate boot animations.</string>
-    <string name="module_upgrade_legacy_title">Upgrade from v1.x module</string>
-    <string name="module_upgrade_legacy_desc">Legacy daemon module detected. Upgrade to the v2 minimal module to remove background processes while keeping your backup and current animation.</string>
+    <string name="root_checking_desc">Checking Magisk, KernelSU or APatch status.</string>
+    <string name="root_not_granted_title">No Root Access</string>
+    <string name="root_not_granted_desc">You can still create and export boot animations. Grant root access to install the module and apply animations directly.</string>
+    <string name="module_not_installed_title">Install BAS module</string>
+    <string name="module_not_installed_desc">Root detected (%1$s). Install module %2$s to apply, preview, and rotate boot animations.</string>
+    <string name="module_upgrade_legacy_title">Update BAS module</string>
+    <string name="module_upgrade_legacy_desc">An older module version was found. Update now to keep your backup and current animation.</string>
     <string name="module_pending_reboot_title">Reboot required</string>
-    <string name="module_pending_reboot_desc">The minimal module was installed successfully. Reboot your phone to activate it.</string>
-    <string name="module_ready_title">Minimal module active</string>
-    <string name="module_ready_desc">Connected via %1$s · Module %2$s running with zero background daemon.</string>
+    <string name="module_pending_reboot_desc">The module was installed. Reboot your phone to activate it.</string>
+    <string name="module_ready_title">Module active</string>
+    <string name="module_ready_desc">Connected via %1$s · Module %2$s active.</string>
 
-    <string name="banner_module_setup_title">Minimal module ready to install</string>
+    <string name="banner_module_setup_title">Install BAS module</string>
     <string name="banner_module_setup_short">Install %1$s to apply animations directly</string>
     <string name="banner_reboot_short">Reboot your phone to finish activation</string>
 
     <string name="reboot_dialog_title">Module installed!</string>
-    <string name="reboot_dialog_desc">Restart your phone now to activate the BAS minimal module.</string>
+    <string name="reboot_dialog_desc">Restart your phone now to activate the BAS module.</string>
 
     <string name="action_request_root">Grant Root Access</string>
-    <string name="action_install_module_now">Install Minimal Module</string>
-    <string name="action_update_module_now">Update Minimal Module</string>
+    <string name="action_install_module_now">Install Module</string>
+    <string name="action_update_module_now">Update Module</string>
     <string name="action_install_short">Install</string>
     <string name="action_reboot_now">Reboot Now</string>
     <string name="action_reboot_later">Later</string>
@@ -98,12 +105,14 @@
     <string name="action_pause">Pause</string>
 
     <string name="pull_dialog_title">Pull animation from phone</string>
-    <string name="pull_dialog_desc">Choose whether to export the original stock backup or the currently active animation.</string>
-    <string name="pull_stock">Original backup</string>
-    <string name="pull_current">Current active</string>
+    <string name="pull_dialog_desc">Open the phone animation in the Studio or save a copy to your storage.</string>
+    <string name="pull_stock_editor">Edit original backup in Studio</string>
+    <string name="pull_current_editor">Edit current animation in Studio</string>
+    <string name="pull_stock">Save original backup (.zip)</string>
+    <string name="pull_current">Save current animation (.zip)</string>
 
-    <string name="test_lab_title">Device Test Lab</string>
-    <string name="test_lab_desc">Stage a bootanimation.zip and preview it live on your screen for 15 seconds without rebooting.</string>
+    <string name="test_lab_title">Live Preview</string>
+    <string name="test_lab_desc">Stage a bootanimation.zip and preview it on your screen for 15 seconds without rebooting.</string>
     <string name="test_lab_choose_zip">Choose ZIP to test</string>
     <string name="test_lab_start">Preview (15s)</string>
     <string name="test_lab_stop">Stop preview</string>
@@ -128,7 +137,7 @@
     <string name="playlist_item_count">%1$d animations</string>
     <string name="playlist_add_zip">Add bootanimation.zip</string>
     <string name="playlist_items_empty_title">Playlist is empty</string>
-    <string name="playlist_items_empty_desc">Add a ZIP directly or from History / Test Lab.</string>
+    <string name="playlist_items_empty_desc">Add a ZIP directly or from History / Live Preview.</string>
 
     <string name="rotation_title">Boot Rotation</string>
     <string name="rotation_desc">Automatically prepare the next animation from a playlist after each completed boot.</string>
@@ -138,7 +147,7 @@
     <string name="mode_sequential">Sequential</string>
     <string name="mode_random">Random</string>
     <string name="mode_shuffle">Shuffle</string>
-    <string name="rotation_save_sync">Save &amp; sync to module</string>
+    <string name="rotation_save_sync">Save &amp; sync</string>
 
     <string name="queue_title">Boot Queue (%1$d)</string>
     <string name="queue_priority_note">Priority: Next boot override → Boot Queue → Rotation.</string>
@@ -149,37 +158,52 @@
     <string name="activity_empty">No automated boots recorded yet.</string>
 
     <string name="settings_title">Health &amp; Settings</string>
-    <string name="settings_subtitle">Device intelligence, module diagnostics, language and self-updater.</string>
-    <string name="settings_offline_note">100% offline studio. Internet is used only when checking for app or module updates.</string>
+    <string name="settings_subtitle">Device info, diagnostics, language and updates.</string>
+    <string name="settings_offline_note">Check for new app or module versions when connected to the internet.</string>
     <string name="settings_preferences_title">Preferences</string>
     <string name="settings_auto_check_title">Check updates on startup</string>
-    <string name="settings_auto_check_desc">Automatically check GitHub Releases when opening the app.</string>
-    <string name="settings_root_install_title">Fast root APK install</string>
-    <string name="settings_root_install_desc">Install downloaded APK updates directly via root without opening Android installer.</string>
+    <string name="settings_auto_check_desc">Automatically look for updates when opening the app.</string>
+    <string name="settings_root_install_title">Direct update install via root</string>
+    <string name="settings_root_install_desc">Install downloaded APK updates directly without opening the system installer.</string>
     <string name="settings_language_title">Language</string>
     <string name="lang_system">System</string>
 
-    <string name="updater_title">Updates (App &amp; Module)</string>
+    <string name="updater_title">Updates</string>
     <string name="updater_versions_line">App v%1$s · Module %2$s</string>
     <string name="updater_check_now">Check for Updates</string>
     <string name="updater_up_to_date">Everything is up to date.</string>
     <string name="updater_download_apk">Update App (%1$s)</string>
     <string name="updater_download_module">Update Module (%1$s)</string>
 
-    <string name="probe_title">Device Intelligence</string>
+    <string name="probe_title">Device Information</string>
     <string name="probe_qmg_warning">Samsung stock .qmg boot animation detected. Standard .zip animations require a Custom ROM or GSI.</string>
-    <string name="probe_resolution_line">Resolution: %1$s · Detected targets: %2$d</string>
-    <string name="probe_audio_supported">Boot audio supported</string>
-    <string name="probe_audio_unknown">Boot audio unconfirmed</string>
+    <string name="probe_resolution_line">Resolution: %1$s · Detected paths: %2$d</string>
+    <string name="probe_audio_supported">Boot sound supported</string>
+    <string name="probe_audio_unknown">Boot sound unconfirmed</string>
     <string name="probe_preview_supported">Live preview supported</string>
     <string name="probe_preview_unavailable">Live preview unavailable</string>
     <string name="probe_custom_active">Custom animation active</string>
     <string name="probe_stock_active">Stock animation active</string>
-    <string name="probe_targets_title">Detected bootanimation targets</string>
+    <string name="probe_targets_title">Detected bootanimation paths</string>
 
-    <string name="health_title">Module Health &amp; Storage</string>
-    <string name="health_path_changed_warning">Android build changed since last scan. Run Rescan paths in the Device tab.</string>
-    <string name="health_storage_summary">Total: %1$s · Stock backup: %2$s · Objects: %3$s</string>
+    <string name="health_title">Health &amp; Storage</string>
+    <string name="health_path_changed_warning">Android system changed since last scan. Tap Rescan in the Device tab.</string>
+    <string name="health_storage_summary">Total: %1$s · Backup: %2$s · Library: %3$s</string>
     <string name="health_cleanup">Safe cleanup</string>
     <string name="health_export">Diagnostics</string>
+
+    <string name="msg_import_failed">Could not import selected media.</string>
+    <string name="msg_audio_attached">Audio attached: %1$s</string>
+    <string name="msg_project_saved">Project saved (.basproject).</string>
+    <string name="msg_project_loaded">Project loaded.</string>
+    <string name="msg_project_invalid">Invalid .basproject file.</string>
+    <string name="msg_export_failed">Export failed.</string>
+    <string name="msg_zip_exported">bootanimation.zip saved!</string>
+    <string name="msg_module_exported">Flashable module saved!</string>
+    <string name="msg_file_not_found">Animation file not found.</string>
+    <string name="msg_preview_started">Live preview running (15s).</string>
+    <string name="msg_preview_stopped">Preview stopped.</string>
+    <string name="msg_animation_applied">Animation applied! Reboot to see it.</string>
+    <string name="msg_pull_failed">Could not pull animation from phone.</string>
+    <string name="msg_pull_saved">Animation saved from phone.</string>
 </resources>

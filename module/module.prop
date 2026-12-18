@@ -1,6 +1,6 @@
 id=boot_creator
-name=Boot Animation Studio Minimal Module
-version=v2.0.0-alpha.1
-versionCode=200
+name=Boot Animation Studio Module
+version=v2.0.0-alpha.2
+versionCode=201
 author=Lumii
-description=Zero-daemon systemless bridge for the Boot Animation Studio Android app.
+description=Companion module for Boot Animation Studio.
