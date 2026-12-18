@@ -12,6 +12,14 @@
     <string name="studio_save_project">.basprojectを保存</string>
     <string name="studio_new_project">新規</string>
     <string name="studio_recent_projects">最近のプロジェクト</string>
+    <string name="studio_framing">フレーミング</string>
+    <string name="framing_fit">フィット</string>
+    <string name="framing_fill">塗りつぶし</string>
+    <string name="framing_stretch">引き伸ばし</string>
+    <string name="studio_resolution_presets">解像度</string>
+    <string name="resolution_custom">カスタム</string>
+    <string name="resolution_width">幅</string>
+    <string name="resolution_height">高さ</string>
     <string name="studio_apply_phone">端末に適用</string>
     <string name="studio_export_zip">.zipを保存</string>
     <string name="studio_export_module">単体モジュール</string>

@@ -32,7 +32,13 @@
     <string name="studio_output_title">Output &amp; Export</string>
     <string name="studio_output_name">Animation name</string>
     <string name="studio_framing">Framing</string>
-    <string name="studio_resolution_presets">Resolution presets</string>
+    <string name="framing_fit">Fit</string>
+    <string name="framing_fill">Fill</string>
+    <string name="framing_stretch">Stretch</string>
+    <string name="studio_resolution_presets">Resolution</string>
+    <string name="resolution_custom">Custom</string>
+    <string name="resolution_width">Width</string>
+    <string name="resolution_height">Height</string>
     <string name="studio_apply_phone">Apply to phone</string>
     <string name="studio_export_zip">Save .zip</string>
     <string name="studio_export_module">Flashable module</string>

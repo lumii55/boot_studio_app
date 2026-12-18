@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -73,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.archive.DiagnosticSeverity
@@ -776,37 +778,95 @@ fun StudioScreen(
                 Text(stringResource(R.string.studio_framing), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FramingMode.entries.forEach { mode ->
+                        val modeLabel = when (mode) {
+                            FramingMode.FIT -> stringResource(R.string.framing_fit)
+                            FramingMode.FILL -> stringResource(R.string.framing_fill)
+                            FramingMode.STRETCH -> stringResource(R.string.framing_stretch)
+                        }
                         FilterChip(
                             selected = project.output.framingMode == mode,
                             onClick = { studioViewModel.updateOutput { it.copy(framingMode = mode) } },
-                            label = { Text(mode.name) },
+                            label = { Text(modeLabel) },
                         )
                     }
                 }
 
+                val presetPairs = remember(appState.deviceProbe?.resolution) {
+                    buildList<Pair<String, Pair<Int, Int>>> {
+                        add("720×1600" to (720 to 1600))
+                        add("1080×2400" to (1080 to 2400))
+                        add("1440×3200" to (1440 to 3200))
+                        appState.deviceProbe?.resolution?.split('x')?.takeIf { it.size == 2 }?.let { parts ->
+                            val pw = parts[0].toIntOrNull()
+                            val ph = parts[1].toIntOrNull()
+                            if (pw != null && ph != null && none { it.second == (pw to ph) }) {
+                                add("${pw}×${ph}" to (pw to ph))
+                            }
+                        }
+                    }
+                }
+                val matchesPreset = presetPairs.any { it.second.first == project.output.width && it.second.second == project.output.height }
+                var showCustomRes by remember { mutableStateOf(!matchesPreset) }
+                var customWidthText by remember(project.output.width) { mutableStateOf(project.output.width.toString()) }
+                var customHeightText by remember(project.output.height) { mutableStateOf(project.output.height.toString()) }
+
                 Text(stringResource(R.string.studio_resolution_presets), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "720×1600" to (720 to 1600),
-                        "1080×2400" to (1080 to 2400),
-                        "1440×3200" to (1440 to 3200),
-                    ).forEach { (label, pair) ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    presetPairs.forEach { (label, pair) ->
                         FilterChip(
-                            selected = project.output.width == pair.first && project.output.height == pair.second,
-                            onClick = { studioViewModel.updateOutput { it.copy(width = pair.first, height = pair.second) } },
+                            selected = !showCustomRes && project.output.width == pair.first && project.output.height == pair.second,
+                            onClick = {
+                                showCustomRes = false
+                                studioViewModel.updateOutput { it.copy(width = pair.first, height = pair.second) }
+                            },
                             label = { Text(label) },
                         )
                     }
-                    appState.deviceProbe?.resolution?.split('x')?.takeIf { it.size == 2 }?.let { parts ->
-                        val pw = parts[0].toIntOrNull()
-                        val ph = parts[1].toIntOrNull()
-                        if (pw != null && ph != null) {
-                            FilterChip(
-                                selected = project.output.width == pw && project.output.height == ph,
-                                onClick = { studioViewModel.updateOutput { it.copy(width = pw, height = ph) } },
-                                label = { Text("${pw}×${ph}") },
-                            )
-                        }
+                    FilterChip(
+                        selected = showCustomRes || !matchesPreset,
+                        onClick = { showCustomRes = !showCustomRes },
+                        label = { Text(stringResource(R.string.resolution_custom)) },
+                    )
+                }
+
+                if (showCustomRes || !matchesPreset) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = customWidthText,
+                            onValueChange = { raw ->
+                                val digits = raw.filter { it.isDigit() }.take(4)
+                                customWidthText = digits
+                                val parsed = digits.toIntOrNull()
+                                if (parsed != null && parsed in 64..4096) {
+                                    studioViewModel.updateOutput { it.copy(width = parsed) }
+                                }
+                            },
+                            label = { Text(stringResource(R.string.resolution_width)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = customHeightText,
+                            onValueChange = { raw ->
+                                val digits = raw.filter { it.isDigit() }.take(4)
+                                customHeightText = digits
+                                val parsed = digits.toIntOrNull()
+                                if (parsed != null && parsed in 64..4096) {
+                                    studioViewModel.updateOutput { it.copy(height = parsed) }
+                                }
+                            },
+                            label = { Text(stringResource(R.string.resolution_height)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
 

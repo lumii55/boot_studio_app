@@ -1,8 +1,10 @@
 package com.bootcreator.studio.core.archive
 
 import com.bootcreator.studio.core.media.OutputImageFormat
+import com.bootcreator.studio.core.media.PartAudioMode
 import com.bootcreator.studio.core.media.StudioProjectSnapshot
 import kotlin.math.floor
+import kotlin.math.pow
 
 enum class DiagnosticSeverity {
     BLOCKED,
@@ -53,11 +55,24 @@ object CompatibilityAnalyzer {
         val frames = (floor(totalDur * fps).toInt() + 1).coerceAtLeast(1)
         val pixels = project.output.width.toLong() * project.output.height.toLong()
         val bytesPerFrame = if (project.output.format == OutputImageFormat.JPEG) {
-            (pixels * 0.14 * (project.output.jpegQuality / 88.0)).toLong().coerceAtLeast(8_192L)
+            val q = project.output.jpegQuality.coerceIn(45, 100)
+            val qualityFactor = ((q - 30.0) / 58.0).coerceAtLeast(0.25).pow(1.45)
+            (pixels * 0.088 * qualityFactor).toLong().coerceAtLeast(6_144L)
         } else {
-            (pixels * 0.42).toLong().coerceAtLeast(16_384L)
+            (pixels * 0.27).toLong().coerceAtLeast(12_288L)
         }
-        val estimatedBytes = frames.toLong() * bytesPerFrame
+        val hasAudio = if (project.advancedPartsEnabled) {
+            project.parts.any { it.audioMode != PartAudioMode.NONE }
+        } else {
+            project.audio.enabled && (
+                project.audio.introMode != PartAudioMode.NONE ||
+                    project.audio.loopMode != PartAudioMode.NONE ||
+                    project.audio.outroMode != PartAudioMode.NONE
+                )
+        }
+        val audioBytes = if (hasAudio) (totalDur * 176_400f).toLong() else 0L
+        val zipOverheadBytes = frames.toLong() * 112L + 512L
+        val estimatedBytes = frames.toLong() * bytesPerFrame + audioBytes + zipOverheadBytes
 
         if (frames > MAX_FRAME_BUDGET) {
             diagnostics += CompatibilityDiagnostic(

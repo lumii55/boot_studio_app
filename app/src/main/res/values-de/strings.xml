@@ -12,6 +12,14 @@
     <string name="studio_save_project">.basproject speichern</string>
     <string name="studio_new_project">Neu</string>
     <string name="studio_recent_projects">Letzte Projekte</string>
+    <string name="studio_framing">Rahmen</string>
+    <string name="framing_fit">Einpassen</string>
+    <string name="framing_fill">Ausfüllen</string>
+    <string name="framing_stretch">Strecken</string>
+    <string name="studio_resolution_presets">Auflösung</string>
+    <string name="resolution_custom">Benutzerdefiniert</string>
+    <string name="resolution_width">Breite</string>
+    <string name="resolution_height">Höhe</string>
     <string name="studio_apply_phone">Auf Gerät anwenden</string>
     <string name="studio_export_zip">.zip speichern</string>
     <string name="studio_export_module">Flashbares Modul</string>

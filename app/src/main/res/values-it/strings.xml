@@ -12,6 +12,14 @@
     <string name="studio_save_project">Salva .basproject</string>
     <string name="studio_new_project">Nuovo</string>
     <string name="studio_recent_projects">Progetti recenti</string>
+    <string name="studio_framing">Inquadratura</string>
+    <string name="framing_fit">Adatta</string>
+    <string name="framing_fill">Riempi</string>
+    <string name="framing_stretch">Allunga</string>
+    <string name="studio_resolution_presets">Risoluzione</string>
+    <string name="resolution_custom">Personalizzata</string>
+    <string name="resolution_width">Larghezza</string>
+    <string name="resolution_height">Altezza</string>
     <string name="studio_apply_phone">Applica al telefono</string>
     <string name="studio_export_zip">Salva .zip</string>
     <string name="studio_export_module">Modulo flashabile</string>

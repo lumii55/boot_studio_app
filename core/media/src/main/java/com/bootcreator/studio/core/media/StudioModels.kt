@@ -101,7 +101,7 @@ data class StudioOutputConfig(
     val width: Int = 1080,
     val height: Int = 1920,
     val fps: Int = 30,
-    val format: OutputImageFormat = OutputImageFormat.PNG,
+    val format: OutputImageFormat = OutputImageFormat.JPEG,
     val jpegQuality: Int = 88,
     val framingMode: FramingMode = FramingMode.FILL,
     val focusX: Float = 0.5f,

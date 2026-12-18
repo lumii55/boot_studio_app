@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -145,8 +147,10 @@ fun CapCutTimeline(
             ) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.TopStart)
                         .offset { IntOffset(stripOffsetPx.roundToInt(), 0) }
-                        .width(with(density) { stripWidthPx.toDp() })
+                        .wrapContentWidth(unbounded = true, align = Alignment.Start)
+                        .requiredWidth(with(density) { stripWidthPx.toDp() })
                         .fillMaxHeight()
                         .padding(top = 22.dp, bottom = 8.dp),
                 ) {
