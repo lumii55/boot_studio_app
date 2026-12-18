@@ -24,6 +24,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:archive"))
+    implementation(project(":core:root"))
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

@@ -227,6 +227,92 @@ class RootBridge {
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
 
+    suspend fun syncObjectFile(sha256: String, localZip: File): RootCommandResult = withContext(Dispatchers.IO) {
+        if (!localZip.isFile) return@withContext RootCommandResult(false, "Local object missing")
+        val safeSha = sha256.lowercase().filter { it in '0'..'9' || it in 'a'..'f' }
+        if (safeSha.length != 64) return@withContext RootCommandResult(false, "Invalid object hash")
+        val destDir = "$MODULE_DIR/objects"
+        val destPath = "$destDir/$safeSha.zip"
+        val res = Shell.cmd(
+            "mkdir -p ${shellQuote(destDir)}",
+            "if [ ! -f ${shellQuote(destPath)} ]; then cp -f ${shellQuote(localZip.absolutePath)} ${shellQuote("$destPath.tmp")} && chmod 644 ${shellQuote("$destPath.tmp")} && mv -f ${shellQuote("$destPath.tmp")} ${shellQuote(destPath)}; fi",
+        ).exec()
+        RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
+    }
+
+    suspend fun writeAutomationFiles(
+        rotationConf: String,
+        poolTsv: String,
+        queueTsv: String,
+        overrideTsv: String?,
+        resetShuffleBag: Boolean = false,
+    ): RootCommandResult = withContext(Dispatchers.IO) {
+        val autoDir = "$MODULE_DIR/automation"
+        val cmds = mutableListOf(
+            "mkdir -p ${shellQuote(autoDir)}",
+            writeTextCommand("$autoDir/rotation.conf", rotationConf),
+            writeTextCommand("$autoDir/rotation_pool.tsv", poolTsv),
+            writeTextCommand("$autoDir/queue.tsv", queueTsv),
+        )
+        if (overrideTsv.isNullOrBlank()) {
+            cmds += "rm -f ${shellQuote("$autoDir/override.tsv")}"
+        } else {
+            cmds += writeTextCommand("$autoDir/override.tsv", overrideTsv)
+        }
+        if (resetShuffleBag) {
+            cmds += "rm -f ${shellQuote("$autoDir/shuffle_bag.tsv")}"
+        }
+        val res = Shell.cmd(*cmds.toTypedArray()).exec()
+        RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
+    }
+
+    suspend fun readBootActivity(): List<BootActivityRecord> = withContext(Dispatchers.IO) {
+        val path = "$MODULE_DIR/automation/activity.tsv"
+        val res = Shell.cmd("if [ -f ${shellQuote(path)} ]; then cat ${shellQuote(path)}; fi").exec()
+        if (!res.isSuccess) return@withContext emptyList()
+        BootActivityRecord.parseTsv(res.out)
+    }
+
+    suspend fun clearBootActivity(): RootCommandResult = withContext(Dispatchers.IO) {
+        val path = "$MODULE_DIR/automation/activity.tsv"
+        val res = Shell.cmd("rm -f ${shellQuote(path)}").exec()
+        RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
+    }
+
+    suspend fun readNextBootInfo(): NextBootInfo? = withContext(Dispatchers.IO) {
+        val path = "$MODULE_DIR/automation/next_boot.tsv"
+        val res = Shell.cmd("if [ -f ${shellQuote(path)} ]; then head -n 1 ${shellQuote(path)}; fi").exec()
+        if (!res.isSuccess) return@withContext null
+        NextBootInfo.parseLine(res.out.firstOrNull())
+    }
+
+    suspend fun runSafeMaintenance(referencedHashes: Set<String>): RootCommandResult = withContext(Dispatchers.IO) {
+        val cmds = mutableListOf(
+            "rm -rf ${shellQuote("$MODULE_DIR/staging")}",
+            "rm -f /data/local/tmp/bas_* 2>/dev/null || true",
+            "find ${shellQuote(MODULE_DIR)} -name '*.tmp' -delete 2>/dev/null || true",
+        )
+        val objDir = "$MODULE_DIR/objects"
+        val listRes = Shell.cmd("if [ -d ${shellQuote(objDir)} ]; then ls -1 ${shellQuote(objDir)}; fi").exec()
+        if (listRes.isSuccess) {
+            for (fileName in listRes.out) {
+                val trimmed = fileName.trim()
+                if (!trimmed.endsWith(".zip")) continue
+                val hash = trimmed.removeSuffix(".zip")
+                if (hash !in referencedHashes) {
+                    cmds += "rm -f ${shellQuote("$objDir/$trimmed")}"
+                }
+            }
+        }
+        val res = Shell.cmd(*cmds.toTypedArray()).exec()
+        RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
+    }
+
+    private fun writeTextCommand(path: String, content: String): String {
+        val tmp = "$path.tmp"
+        return "printf '%s' ${shellQuote(content)} > ${shellQuote(tmp)} && chmod 644 ${shellQuote(tmp)} && mv -f ${shellQuote(tmp)} ${shellQuote(path)}"
+    }
+
     companion object {
         const val MODULE_ID = "boot_creator"
         const val MODULE_DIR = "/data/adb/modules/$MODULE_ID"

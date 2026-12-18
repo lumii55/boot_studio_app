@@ -1,17 +1,31 @@
 package com.bootcreator.studio.ui
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bootcreator.studio.BuildConfig
+import com.bootcreator.studio.core.archive.BootAnimationInspection
+import com.bootcreator.studio.core.archive.BootAnimationValidator
+import com.bootcreator.studio.core.archive.ValidationResult
 import com.bootcreator.studio.core.data.BasAppSettings
+import com.bootcreator.studio.core.data.BootQueueEntity
+import com.bootcreator.studio.core.data.HistoryEntryEntity
+import com.bootcreator.studio.core.data.LibraryRepository
+import com.bootcreator.studio.core.data.PlaylistEntity
+import com.bootcreator.studio.core.data.PlaylistItemEntity
+import com.bootcreator.studio.core.data.RotationConfigEntity
 import com.bootcreator.studio.core.data.SettingsRepository
+import com.bootcreator.studio.core.root.BootActivityRecord
 import com.bootcreator.studio.core.root.BundledModuleExtractor
 import com.bootcreator.studio.core.root.BundledModuleInfo
 import com.bootcreator.studio.core.root.DeviceProbeReport
 import com.bootcreator.studio.core.root.ModuleStatus
+import com.bootcreator.studio.core.root.NextBootInfo
 import com.bootcreator.studio.core.root.RootBridge
 import com.bootcreator.studio.core.root.RootManagerType
 import com.bootcreator.studio.core.updater.ApkInstaller
@@ -19,12 +33,14 @@ import com.bootcreator.studio.core.updater.ApkReleaseInfo
 import com.bootcreator.studio.core.updater.ModuleReleaseInfo
 import com.bootcreator.studio.core.updater.UpdateCheckResult
 import com.bootcreator.studio.core.updater.UpdaterEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface UpdateUiState {
@@ -38,6 +54,12 @@ sealed interface UpdateUiState {
     data class Downloading(val label: String, val progress: Float) : UpdateUiState
     data class Error(val message: String) : UpdateUiState
 }
+
+data class StagedAnimationUi(
+    val file: File,
+    val name: String,
+    val inspection: BootAnimationInspection,
+)
 
 data class BasUiState(
     val checkingRoot: Boolean = true,
@@ -54,6 +76,15 @@ data class BasUiState(
     val deviceProbe: DeviceProbeReport? = null,
     val updateState: UpdateUiState = UpdateUiState.Idle,
     val settings: BasAppSettings = BasAppSettings(),
+    val stagedAnimation: StagedAnimationUi? = null,
+    val previewActive: Boolean = false,
+    val history: List<HistoryEntryEntity> = emptyList(),
+    val playlists: List<PlaylistEntity> = emptyList(),
+    val playlistItems: List<PlaylistItemEntity> = emptyList(),
+    val bootQueue: List<BootQueueEntity> = emptyList(),
+    val rotationConfig: RotationConfigEntity = RotationConfigEntity(),
+    val bootActivity: List<BootActivityRecord> = emptyList(),
+    val nextBootInfo: NextBootInfo? = null,
 ) {
     val bundledVersionCode: Int
         get() = bundledModule?.versionCode ?: BuildConfig.BUNDLED_MODULE_VERSION_CODE
@@ -63,6 +94,9 @@ data class BasUiState(
 
     val needsModuleSetup: Boolean
         get() = moduleStatus.needsInstallOrUpdate(bundledVersionCode)
+
+    val moduleReady: Boolean
+        get() = moduleStatus.rootGranted && moduleStatus.installed && !moduleStatus.pendingReboot && !moduleStatus.legacyDaemonDetected
 }
 
 class BasAppViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,6 +105,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     private val moduleExtractor = BundledModuleExtractor(application)
     private val updaterEngine = UpdaterEngine()
     private val settingsRepository = SettingsRepository(application)
+    private val libraryRepository = LibraryRepository(application)
 
     private val _uiState = MutableStateFlow(BasUiState())
     val uiState: StateFlow<BasUiState> = _uiState.asStateFlow()
@@ -82,25 +117,57 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            libraryRepository.history.collect { items ->
+                _uiState.update { it.copy(history = items) }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.playlists.collect { items ->
+                _uiState.update { it.copy(playlists = items) }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.allPlaylistItems.collect { items ->
+                _uiState.update { it.copy(playlistItems = items) }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.bootQueue.collect { items ->
+                _uiState.update { it.copy(bootQueue = items) }
+            }
+        }
+        viewModelScope.launch {
+            libraryRepository.rotationConfig.collect { cfg ->
+                _uiState.update { it.copy(rotationConfig = cfg) }
+            }
+        }
+        viewModelScope.launch {
             val bundled = runCatching { moduleExtractor.readMetadata() }.getOrNull()
             _uiState.update { it.copy(bundledModule = bundled) }
             val status = rootBridge.requestRootAndCheck()
-            val probe = if (status.rootGranted && status.installed && !status.legacyDaemonDetected) {
-                rootBridge.runDeviceProbe()
-            } else {
-                null
-            }
-            _uiState.update {
-                it.copy(
-                    checkingRoot = false,
-                    moduleStatus = status,
-                    deviceProbe = probe,
-                )
-            }
+            refreshRootDerivedState(status)
             val currentSettings = settingsRepository.settings.first()
             if (currentSettings.autoCheckUpdates) {
                 checkForUpdates()
             }
+        }
+    }
+
+    private suspend fun refreshRootDerivedState(status: ModuleStatus) {
+        val ready = status.rootGranted && status.installed && !status.legacyDaemonDetected
+        val probe = if (ready) rootBridge.runDeviceProbe() else null
+        val activity = if (ready) rootBridge.readBootActivity() else emptyList()
+        val nextBoot = if (ready) rootBridge.readNextBootInfo() else null
+        val previewOn = if (ready) rootBridge.isPreviewActive() else false
+        _uiState.update {
+            it.copy(
+                checkingRoot = false,
+                moduleStatus = status,
+                deviceProbe = probe,
+                bootActivity = activity,
+                nextBootInfo = nextBoot,
+                previewActive = previewOn,
+            )
         }
     }
 
@@ -116,18 +183,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(checkingRoot = true) }
             val status = rootBridge.requestRootAndCheck()
-            val probe = if (status.rootGranted && status.installed && !status.legacyDaemonDetected) {
-                rootBridge.runDeviceProbe()
-            } else {
-                null
-            }
-            _uiState.update {
-                it.copy(
-                    checkingRoot = false,
-                    moduleStatus = status,
-                    deviceProbe = probe,
-                )
-            }
+            refreshRootDerivedState(status)
         }
     }
 
@@ -164,6 +220,388 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             if (!res.success) {
                 _uiState.update { it.copy(busyAction = false, bannerMessage = res.output) }
             }
+        }
+    }
+
+    fun installZipFromUri(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val copied = copyUriToTempFile(uri, "apply")
+            if (copied == null) {
+                _uiState.update { it.copy(busyAction = false, bannerMessage = "Could not read selected ZIP") }
+                return@launch
+            }
+            val (tempFile, displayName) = copied
+            try {
+                when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(tempFile) }) {
+                    is ValidationResult.Invalid -> {
+                        _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
+                    }
+                    is ValidationResult.Valid -> {
+                        val res = rootBridge.injectAnimation(tempFile)
+                        if (res.success) {
+                            libraryRepository.recordAppliedHistory(displayName, tempFile, check.inspection)
+                            val probe = rootBridge.runDeviceProbe()
+                            _uiState.update {
+                                it.copy(
+                                    busyAction = false,
+                                    deviceProbe = probe ?: it.deviceProbe,
+                                    bannerMessage = "Animation applied! Reboot to see it.",
+                                )
+                            }
+                        } else {
+                            _uiState.update { it.copy(busyAction = false, bannerMessage = res.output) }
+                        }
+                    }
+                }
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+
+    fun stageZipFromUri(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val copied = copyUriToTempFile(uri, "stage")
+            if (copied == null) {
+                _uiState.update { it.copy(busyAction = false, bannerMessage = "Could not read selected ZIP") }
+                return@launch
+            }
+            val (tempFile, displayName) = copied
+            when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(tempFile) }) {
+                is ValidationResult.Invalid -> {
+                    tempFile.delete()
+                    _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
+                }
+                is ValidationResult.Valid -> {
+                    val stageDir = File(getApplication<Application>().cacheDir, "staging").apply { mkdirs() }
+                    val stagedFile = File(stageDir, "staged_bootanimation.zip")
+                    withContext(Dispatchers.IO) {
+                        tempFile.copyTo(stagedFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                    _uiState.update {
+                        it.copy(
+                            busyAction = false,
+                            stagedAnimation = StagedAnimationUi(
+                                file = stagedFile,
+                                name = displayName.removeSuffix(".zip"),
+                                inspection = check.inspection,
+                            ),
+                            bannerMessage = "Animation staged for live preview",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun startStagedPreview() {
+        val staged = _uiState.value.stagedAnimation ?: return
+        previewZipFile(staged.file)
+    }
+
+    fun previewZipFile(zipFile: File) {
+        viewModelScope.launch {
+            if (!zipFile.isFile) {
+                _uiState.update { it.copy(bannerMessage = "Animation file not found") }
+                return@launch
+            }
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.startPreview(zipFile, timeoutSeconds = 15)
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    previewActive = res.success,
+                    bannerMessage = if (res.success) "Live preview running (15s)" else res.output,
+                )
+            }
+        }
+    }
+
+    fun stopPreview() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.stopPreview()
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    previewActive = false,
+                    bannerMessage = if (res.success) "Preview stopped" else res.output,
+                )
+            }
+        }
+    }
+
+    fun applyStagedAnimation() {
+        val staged = _uiState.value.stagedAnimation ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.injectAnimation(staged.file)
+            if (res.success) {
+                libraryRepository.recordAppliedHistory(staged.name, staged.file, staged.inspection)
+                val probe = rootBridge.runDeviceProbe()
+                _uiState.update {
+                    it.copy(
+                        busyAction = false,
+                        deviceProbe = probe ?: it.deviceProbe,
+                        bannerMessage = "Staged animation applied!",
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(busyAction = false, bannerMessage = res.output) }
+            }
+        }
+    }
+
+    fun discardStagedAnimation() {
+        val staged = _uiState.value.stagedAnimation
+        staged?.file?.delete()
+        _uiState.update { it.copy(stagedAnimation = null) }
+    }
+
+    fun pullAnimationToUri(destUri: Uri, preferStockBackup: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val tempOut = File(getApplication<Application>().cacheDir, "exports/pulled_bootanimation.zip")
+            tempOut.parentFile?.mkdirs()
+            val res = rootBridge.pullAnimationTo(tempOut, preferStockBackup)
+            if (!res.success || !tempOut.isFile) {
+                _uiState.update {
+                    it.copy(
+                        busyAction = false,
+                        bannerMessage = res.output.ifBlank { "Could not pull animation from phone" },
+                    )
+                }
+                return@launch
+            }
+            val copied = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
+                        tempOut.inputStream().use { it.copyTo(out) }
+                    } ?: error("Cannot write destination file")
+                }
+            }
+            tempOut.delete()
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    bannerMessage = if (copied.isSuccess) "Animation saved from phone" else copied.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
+    fun applyHistoryEntry(entry: HistoryEntryEntity) {
+        viewModelScope.launch {
+            val file = File(entry.filePath)
+            if (!file.isFile) {
+                _uiState.update { it.copy(bannerMessage = "History file missing") }
+                return@launch
+            }
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.injectAnimation(file)
+            val probe = if (res.success) rootBridge.runDeviceProbe() else null
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    deviceProbe = probe ?: it.deviceProbe,
+                    bannerMessage = if (res.success) "Applied: ${entry.name}" else res.output,
+                )
+            }
+        }
+    }
+
+    fun previewHistoryEntry(entry: HistoryEntryEntity) {
+        previewZipFile(File(entry.filePath))
+    }
+
+    fun deleteHistoryEntry(entry: HistoryEntryEntity) {
+        viewModelScope.launch {
+            libraryRepository.deleteHistoryEntry(entry.id)
+        }
+    }
+
+    fun addHistoryToPlaylist(playlistId: Long, entry: HistoryEntryEntity) {
+        viewModelScope.launch {
+            libraryRepository.addHistoryItemToPlaylist(playlistId, entry)
+            syncAutomationIfReady()
+            _uiState.update { it.copy(bannerMessage = "Added to playlist") }
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            libraryRepository.createPlaylist(name)
+        }
+    }
+
+    fun renamePlaylist(id: Long, newName: String) {
+        if (newName.isBlank()) return
+        viewModelScope.launch {
+            libraryRepository.renamePlaylist(id, newName)
+        }
+    }
+
+    fun duplicatePlaylist(id: Long, newName: String) {
+        viewModelScope.launch {
+            libraryRepository.duplicatePlaylist(id, newName)
+        }
+    }
+
+    fun deletePlaylist(id: Long) {
+        viewModelScope.launch {
+            libraryRepository.deletePlaylist(id)
+            syncAutomationIfReady()
+        }
+    }
+
+    fun addZipToPlaylist(playlistId: Long, uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val copied = copyUriToTempFile(uri, "playlist")
+            if (copied == null) {
+                _uiState.update { it.copy(busyAction = false, bannerMessage = "Could not read selected ZIP") }
+                return@launch
+            }
+            val (tempFile, displayName) = copied
+            try {
+                when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(tempFile) }) {
+                    is ValidationResult.Invalid -> {
+                        _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
+                    }
+                    is ValidationResult.Valid -> {
+                        libraryRepository.addZipToPlaylist(playlistId, displayName, tempFile, check.inspection)
+                        syncAutomationIfReady()
+                        _uiState.update { it.copy(busyAction = false, bannerMessage = "Added to playlist") }
+                    }
+                }
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+
+    fun addStagedToPlaylist(playlistId: Long) {
+        val staged = _uiState.value.stagedAnimation ?: return
+        viewModelScope.launch {
+            libraryRepository.addZipToPlaylist(playlistId, staged.name, staged.file, staged.inspection)
+            syncAutomationIfReady()
+            _uiState.update { it.copy(bannerMessage = "Staged animation added to playlist") }
+        }
+    }
+
+    fun removePlaylistItem(itemId: Long) {
+        viewModelScope.launch {
+            libraryRepository.removePlaylistItem(itemId)
+            syncAutomationIfReady()
+        }
+    }
+
+    fun applyPlaylistItem(item: PlaylistItemEntity) {
+        viewModelScope.launch {
+            val file = libraryRepository.objectFile(item.objectSha256)
+            if (!file.isFile) {
+                _uiState.update { it.copy(bannerMessage = "Animation file missing") }
+                return@launch
+            }
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.injectAnimation(file)
+            val probe = if (res.success) rootBridge.runDeviceProbe() else null
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    deviceProbe = probe ?: it.deviceProbe,
+                    bannerMessage = if (res.success) "Applied: ${item.name}" else res.output,
+                )
+            }
+        }
+    }
+
+    fun previewPlaylistItem(item: PlaylistItemEntity) {
+        previewZipFile(libraryRepository.objectFile(item.objectSha256))
+    }
+
+    fun useNextBoot(sha256: String, name: String, sourceZip: File? = null, inspection: BootAnimationInspection? = null) {
+        viewModelScope.launch {
+            libraryRepository.setNextBootOverride(sha256, name, sourceZip, inspection)
+            val synced = syncAutomationIfReady()
+            _uiState.update {
+                it.copy(bannerMessage = if (synced) "Set for next boot: $name" else "Saved next boot override")
+            }
+        }
+    }
+
+    fun clearNextBootOverride() {
+        viewModelScope.launch {
+            libraryRepository.clearNextBootOverride()
+            syncAutomationIfReady()
+        }
+    }
+
+    fun addToQueue(sha256: String, name: String, sourceZip: File? = null, inspection: BootAnimationInspection? = null) {
+        viewModelScope.launch {
+            libraryRepository.enqueueObject(sha256, name, sourceZip, inspection)
+            syncAutomationIfReady()
+            _uiState.update { it.copy(bannerMessage = "Added to boot queue: $name") }
+        }
+    }
+
+    fun removeQueueItem(id: Long) {
+        viewModelScope.launch {
+            libraryRepository.removeQueueItem(id)
+            syncAutomationIfReady()
+        }
+    }
+
+    fun clearQueue() {
+        viewModelScope.launch {
+            libraryRepository.clearQueue()
+            syncAutomationIfReady()
+        }
+    }
+
+    fun saveRotation(enabled: Boolean, paused: Boolean, playlistId: Long?, mode: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            libraryRepository.saveRotation(enabled, paused, playlistId, mode)
+            val synced = syncAutomationIfReady(resetShuffleBag = true)
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    bannerMessage = if (synced) "Boot rotation synced to module" else "Boot rotation saved",
+                )
+            }
+        }
+    }
+
+    private suspend fun syncAutomationIfReady(resetShuffleBag: Boolean = false): Boolean {
+        if (!_uiState.value.moduleReady) return false
+        val result = libraryRepository.syncAutomationToModule(rootBridge, resetShuffleBag)
+        if (result.isSuccess) {
+            val nextInfo = rootBridge.readNextBootInfo()
+            _uiState.update { it.copy(nextBootInfo = nextInfo) }
+            return true
+        }
+        return false
+    }
+
+    fun refreshBootActivity() {
+        viewModelScope.launch {
+            if (!_uiState.value.moduleReady) return@launch
+            val records = rootBridge.readBootActivity()
+            val next = rootBridge.readNextBootInfo()
+            _uiState.update { it.copy(bootActivity = records, nextBootInfo = next) }
+        }
+    }
+
+    fun clearBootActivity() {
+        viewModelScope.launch {
+            if (!_uiState.value.moduleReady) return@launch
+            rootBridge.clearBootActivity()
+            _uiState.update { it.copy(bootActivity = emptyList(), bannerMessage = "Boot activity cleared") }
         }
     }
 
@@ -208,14 +646,59 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val status = rootBridge.checkModuleStatus()
-            val probe = if (status.rootGranted && status.installed) rootBridge.runDeviceProbe() else null
+            refreshRootDerivedState(status)
+            _uiState.update { it.copy(busyAction = false) }
+        }
+    }
+
+    fun runSafeMaintenance() {
+        viewModelScope.launch {
+            if (!_uiState.value.moduleReady) return@launch
+            _uiState.update { it.copy(busyAction = true) }
+            val keep = libraryRepository.collectReferencedModuleHashes()
+            val res = rootBridge.runSafeMaintenance(keep)
+            val probe = rootBridge.runDeviceProbe()
             _uiState.update {
                 it.copy(
                     busyAction = false,
-                    moduleStatus = status,
-                    deviceProbe = probe,
+                    deviceProbe = probe ?: it.deviceProbe,
+                    bannerMessage = if (res.success) "Safe cleanup finished" else res.output,
                 )
             }
+        }
+    }
+
+    fun shareDiagnostics() {
+        val state = _uiState.value
+        val probe = state.deviceProbe
+        val report = buildString {
+            appendLine("Boot Animation Studio Diagnostics")
+            appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("Root: ${state.moduleStatus.rootGranted} (${state.moduleStatus.rootManager.displayName})")
+            appendLine("Module: ${state.moduleStatus.installedVersion ?: "not installed"} (code ${state.moduleStatus.installedVersionCode})")
+            if (probe != null) {
+                appendLine("Device: ${probe.brand} ${probe.model} (${probe.device})")
+                appendLine("Android: ${probe.androidVersion} SDK ${probe.sdkInt} Build ${probe.buildId} Slot ${probe.slot}")
+                appendLine("Resolution: ${probe.resolution} @ ${probe.densityDpi}dpi")
+                appendLine("Renderer: ${probe.rendererPath} audio.wav=${probe.audioWavMarker} audio_conf=${probe.audioConfMarker}")
+                appendLine("Samsung QMG: ${probe.qmgDetected} · Global Mount: ${probe.globalMountAccess}")
+                appendLine("Path env: ${probe.pathEnvStatus} · Custom applied: ${probe.customApplied}")
+                appendLine("Storage KB: total=${probe.totalKb} backup=${probe.backupKb} objects=${probe.objectsKb} staging=${probe.stagingKb}")
+                probe.targets.forEach { t ->
+                    appendLine("Target: ${t.path} [sys=${t.globalPresent} overlay=${t.moduleOverlay} backup=${t.stockBackup}]")
+                }
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "BAS Diagnostics")
+            putExtra(Intent.EXTRA_TEXT, report)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            getApplication<Application>().startActivity(
+                Intent.createChooser(intent, "Export Diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 
@@ -266,7 +749,6 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 return@launch
             }
-
             val apkFile = downloaded.getOrThrow()
             val state = _uiState.value
             if (state.settings.preferRootApkInstall && state.moduleStatus.rootGranted) {
@@ -343,5 +825,34 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             }
             AppCompatDelegate.setApplicationLocales(locales)
         }
+    }
+
+    private suspend fun copyUriToTempFile(uri: Uri, prefix: String): Pair<File, String>? = withContext(Dispatchers.IO) {
+        val resolver = getApplication<Application>().contentResolver
+        val displayName = resolveDisplayName(uri) ?: "bootanimation.zip"
+        val outDir = File(getApplication<Application>().cacheDir, "imports").apply { mkdirs() }
+        val outFile = File(outDir, "${prefix}_${System.currentTimeMillis()}.zip")
+        val ok = runCatching {
+            resolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().buffered().use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Null input stream")
+        }.isSuccess
+        if (!ok) {
+            outFile.delete()
+            null
+        } else {
+            outFile to displayName
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        return runCatching {
+            getApplication<Application>().contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+            }
+        }.getOrNull()
     }
 }

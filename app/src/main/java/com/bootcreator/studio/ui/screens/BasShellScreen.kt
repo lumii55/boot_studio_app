@@ -168,17 +168,60 @@ fun BasShellScreen(
                         onRequestRoot = appViewModel::requestRootAccess,
                         onInstallModule = appViewModel::installBundledModule,
                         onReboot = appViewModel::rebootDevice,
+                        onInstallZip = appViewModel::installZipFromUri,
+                        onPullAnimation = appViewModel::pullAnimationToUri,
                         onRescanPaths = appViewModel::rescanPaths,
                         onRestoreDefault = appViewModel::restoreDefaultAnimation,
                         onRefreshLogs = appViewModel::refreshLogs,
+                        onStageZip = appViewModel::stageZipFromUri,
+                        onStartStagedPreview = appViewModel::startStagedPreview,
+                        onStopPreview = appViewModel::stopPreview,
+                        onApplyStaged = appViewModel::applyStagedAnimation,
+                        onAddStagedToPlaylist = appViewModel::addStagedToPlaylist,
+                        onUseStagedNextBoot = {
+                            val staged = state.stagedAnimation ?: return@DeviceScreen
+                            appViewModel.useNextBoot(
+                                sha256 = staged.inspection.sha256,
+                                name = staged.name,
+                                sourceZip = staged.file,
+                                inspection = staged.inspection,
+                            )
+                        },
+                        onQueueStaged = {
+                            val staged = state.stagedAnimation ?: return@DeviceScreen
+                            appViewModel.addToQueue(
+                                sha256 = staged.inspection.sha256,
+                                name = staged.name,
+                                sourceZip = staged.file,
+                                inspection = staged.inspection,
+                            )
+                        },
+                        onDiscardStaged = appViewModel::discardStagedAnimation,
                     )
                 }
                 composable(BasDestination.LIBRARY.route) {
-                    PlaceholderTab(
-                        title = stringResource(R.string.library_title),
-                        subtitle = stringResource(R.string.library_subtitle),
-                        cardTitle = stringResource(R.string.library_title),
-                        cardBody = stringResource(R.string.library_subtitle),
+                    LibraryScreen(
+                        state = state,
+                        onApplyHistory = appViewModel::applyHistoryEntry,
+                        onPreviewHistory = appViewModel::previewHistoryEntry,
+                        onDeleteHistory = appViewModel::deleteHistoryEntry,
+                        onAddHistoryToPlaylist = appViewModel::addHistoryToPlaylist,
+                        onCreatePlaylist = appViewModel::createPlaylist,
+                        onRenamePlaylist = appViewModel::renamePlaylist,
+                        onDuplicatePlaylist = appViewModel::duplicatePlaylist,
+                        onDeletePlaylist = appViewModel::deletePlaylist,
+                        onAddZipToPlaylist = appViewModel::addZipToPlaylist,
+                        onApplyPlaylistItem = appViewModel::applyPlaylistItem,
+                        onPreviewPlaylistItem = appViewModel::previewPlaylistItem,
+                        onRemovePlaylistItem = appViewModel::removePlaylistItem,
+                        onUseNextBoot = { sha, name -> appViewModel.useNextBoot(sha, name) },
+                        onClearOverride = appViewModel::clearNextBootOverride,
+                        onAddToQueue = { sha, name -> appViewModel.addToQueue(sha, name) },
+                        onRemoveQueueItem = appViewModel::removeQueueItem,
+                        onClearQueue = appViewModel::clearQueue,
+                        onSaveRotation = appViewModel::saveRotation,
+                        onRefreshActivity = appViewModel::refreshBootActivity,
+                        onClearActivity = appViewModel::clearBootActivity,
                     )
                 }
                 composable(BasDestination.SETTINGS.route) {
@@ -191,6 +234,8 @@ fun BasShellScreen(
                         onRootApkInstallChanged = appViewModel::setPreferRootApkInstall,
                         onLanguageSelected = appViewModel::setLanguage,
                         onRefreshProbe = appViewModel::refreshProbe,
+                        onRunSafeMaintenance = appViewModel::runSafeMaintenance,
+                        onShareDiagnostics = appViewModel::shareDiagnostics,
                     )
                 }
             }

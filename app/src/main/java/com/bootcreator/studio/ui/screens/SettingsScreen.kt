@@ -3,6 +3,8 @@ package com.bootcreator.studio.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
@@ -39,8 +44,11 @@ import com.bootcreator.studio.core.updater.ApkReleaseInfo
 import com.bootcreator.studio.core.updater.ModuleReleaseInfo
 import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.UpdateUiState
+import com.bootcreator.studio.ui.components.StatusPill
+import com.bootcreator.studio.ui.components.formatKilobytes
 import com.bootcreator.studio.ui.theme.BasColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: BasUiState,
@@ -51,6 +59,8 @@ fun SettingsScreen(
     onRootApkInstallChanged: (Boolean) -> Unit,
     onLanguageSelected: (String) -> Unit,
     onRefreshProbe: () -> Unit,
+    onRunSafeMaintenance: () -> Unit,
+    onShareDiagnostics: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -78,6 +88,176 @@ fun SettingsScreen(
             onInstallApkUpdate = onInstallApkUpdate,
             onInstallModuleUpdate = onInstallModuleUpdate,
         )
+
+        val probe = state.deviceProbe
+        if (probe != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+                border = BorderStroke(1.dp, BasColors.Line),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.probe_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BasColors.Text,
+                        )
+                        OutlinedButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null)
+                        }
+                    }
+
+                    if (probe.qmgDetected) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Warning, contentDescription = null, tint = BasColors.Warning)
+                            Text(
+                                text = stringResource(R.string.probe_qmg_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BasColors.Warning,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "${probe.brand} ${probe.model} · Android ${probe.androidVersion} (SDK ${probe.sdkInt})${if (probe.slot.isNotBlank()) " · Slot ${probe.slot}" else ""}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BasColors.TextSoft,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.probe_resolution_line,
+                            probe.resolution.ifBlank { "—" },
+                            probe.targets.size,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.Muted,
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StatusPill(
+                            text = if (probe.audioWavMarker || probe.audioConfMarker) {
+                                stringResource(R.string.probe_audio_supported)
+                            } else {
+                                stringResource(R.string.probe_audio_unknown)
+                            },
+                            color = if (probe.audioWavMarker || probe.audioConfMarker) BasColors.Success else BasColors.Muted,
+                        )
+                        StatusPill(
+                            text = if (probe.globalMountAccess) {
+                                stringResource(R.string.probe_preview_supported)
+                            } else {
+                                stringResource(R.string.probe_preview_unavailable)
+                            },
+                            color = if (probe.globalMountAccess) BasColors.Accent else BasColors.Warning,
+                        )
+                        StatusPill(
+                            text = if (probe.customApplied) {
+                                stringResource(R.string.probe_custom_active)
+                            } else {
+                                stringResource(R.string.probe_stock_active)
+                            },
+                            color = if (probe.customApplied) BasColors.Accent2 else BasColors.TextSoft,
+                        )
+                    }
+
+                    if (probe.targets.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.probe_targets_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = BasColors.TextSoft,
+                        )
+                        probe.targets.forEach { t ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t.path, style = MaterialTheme.typography.bodySmall, color = BasColors.Text)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (t.globalPresent) StatusPill("System", BasColors.Success)
+                                    if (t.moduleOverlay) StatusPill("Overlay", BasColors.Accent)
+                                    if (t.stockBackup) StatusPill("Backup", BasColors.Accent2)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+                border = BorderStroke(1.dp, BasColors.Line),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = BasColors.Success)
+                        Text(
+                            text = stringResource(R.string.health_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BasColors.Text,
+                        )
+                    }
+                    if (probe.pathEnvStatus == "changed") {
+                        Text(
+                            text = stringResource(R.string.health_path_changed_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BasColors.Warning,
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.health_storage_summary,
+                            formatKilobytes(probe.totalKb),
+                            formatKilobytes(probe.backupKb),
+                            formatKilobytes(probe.objectsKb),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.TextSoft,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onRunSafeMaintenance,
+                            enabled = !state.busyAction,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.CleaningServices, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.health_cleanup))
+                        }
+                        OutlinedButton(
+                            onClick = onShareDiagnostics,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.health_export))
+                        }
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -113,7 +293,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = BasColors.TextSoft,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("" to stringResource(R.string.lang_system), "pt-BR" to "Português", "en" to "English").forEach { (tag, label) ->
                         FilterChip(
                             selected = state.settings.languageTag == tag,
@@ -121,63 +301,6 @@ fun SettingsScreen(
                             label = { Text(label) },
                         )
                     }
-                }
-            }
-        }
-
-        val probe = state.deviceProbe
-        if (probe != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-                border = BorderStroke(1.dp, BasColors.Line),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.probe_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = BasColors.Text,
-                        )
-                        OutlinedButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null)
-                        }
-                    }
-                    if (probe.qmgDetected) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Rounded.Warning, contentDescription = null, tint = BasColors.Warning)
-                            Text(
-                                text = stringResource(R.string.probe_qmg_warning),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BasColors.Warning,
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${probe.brand} ${probe.model} · Android ${probe.androidVersion} (SDK ${probe.sdkInt})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BasColors.TextSoft,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.probe_resolution_line,
-                            probe.resolution.ifBlank { "—" },
-                            probe.targets.size,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = BasColors.Muted,
-                    )
                 }
             }
         }
