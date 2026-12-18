@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boot Animation Studio</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_device">Gerät</string>
+    <string name="nav_library">Bibliothek</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="studio_title">Studio</string>
+    <string name="studio_subtitle">Boot-Animationen 100% offline erstellen und bearbeiten.</string>
+    <string name="studio_import_media">Video / GIF / ZIP</string>
+    <string name="studio_open_project">Öffnen</string>
+    <string name="studio_save_project">.basproject speichern</string>
+    <string name="studio_new_project">Neu</string>
+    <string name="studio_recent_projects">Letzte Projekte</string>
+    <string name="studio_apply_phone">Auf Gerät anwenden</string>
+    <string name="studio_export_zip">.zip speichern</string>
+    <string name="studio_export_module">Flashbares Modul</string>
+    <string name="tool_sources">Quellen</string>
+    <string name="tool_layers">Ebenen</string>
+    <string name="tool_audio">Audio</string>
+    <string name="tool_parts">Teile</string>
+    <string name="device_title">Gerät</string>
+    <string name="device_quick_actions">Geräteaktionen</string>
+    <string name="action_request_root">Root-Zugriff erlauben</string>
+    <string name="action_install_module_now">Minimalmodul installieren</string>
+    <string name="action_reboot_now">Jetzt neu starten</string>
+    <string name="action_reboot_later">Später</string>
+    <string name="action_install_zip">bootanimation.zip installieren</string>
+    <string name="action_pull_phone">Vom Gerät holen</string>
+    <string name="action_rescan">Neu scannen</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="action_apply">Anwenden</string>
+    <string name="action_test">Testen</string>
+    <string name="action_play">Abspielen</string>
+    <string name="action_pause">Pause</string>
+    <string name="test_lab_title">Live-Vorschau</string>
+    <string name="lib_tab_history">Verlauf</string>
+    <string name="lib_tab_playlists">Playlists</string>
+    <string name="lib_tab_automation">Rotation &amp; Warteschlange</string>
+    <string name="settings_title">Status &amp; Einstellungen</string>
+    <string name="updater_title">Updates (App &amp; Modul)</string>
+    <string name="updater_check_now">Nach Updates suchen</string>
+    <string name="updater_up_to_date">Alles ist aktuell.</string>
+    <string name="lang_system">System</string>
+</resources>

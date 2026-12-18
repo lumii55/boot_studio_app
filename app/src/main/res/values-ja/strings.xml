@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boot Animation Studio</string>
+    <string name="nav_studio">スタジオ</string>
+    <string name="nav_device">端末</string>
+    <string name="nav_library">ライブラリ</string>
+    <string name="nav_settings">設定</string>
+    <string name="studio_title">スタジオ</string>
+    <string name="studio_subtitle">完全オフラインでブートアニメーションを作成・編集します。</string>
+    <string name="studio_import_media">動画 / GIF / ZIP</string>
+    <string name="studio_open_project">開く</string>
+    <string name="studio_save_project">.basprojectを保存</string>
+    <string name="studio_new_project">新規</string>
+    <string name="studio_recent_projects">最近のプロジェクト</string>
+    <string name="studio_apply_phone">端末に適用</string>
+    <string name="studio_export_zip">.zipを保存</string>
+    <string name="studio_export_module">単体モジュール</string>
+    <string name="tool_sources">素材</string>
+    <string name="tool_layers">レイヤー</string>
+    <string name="tool_audio">音声</string>
+    <string name="tool_parts">パート</string>
+    <string name="device_title">端末</string>
+    <string name="device_quick_actions">端末アクション</string>
+    <string name="action_request_root">Root権限を許可</string>
+    <string name="action_install_module_now">最小モジュールを導入</string>
+    <string name="action_reboot_now">今すぐ再起動</string>
+    <string name="action_reboot_later">後で</string>
+    <string name="action_install_zip">bootanimation.zipを適用</string>
+    <string name="action_pull_phone">端末から取得</string>
+    <string name="action_rescan">再スキャン</string>
+    <string name="action_restore">元に戻す</string>
+    <string name="action_apply">適用</string>
+    <string name="action_test">テスト</string>
+    <string name="action_play">再生</string>
+    <string name="action_pause">一時停止</string>
+    <string name="test_lab_title">ライブプレビュー</string>
+    <string name="lib_tab_history">履歴</string>
+    <string name="lib_tab_playlists">プレイリスト</string>
+    <string name="lib_tab_automation">ローテーション</string>
+    <string name="settings_title">診断と設定</string>
+    <string name="updater_title">アップデート (アプリ / モジュール)</string>
+    <string name="updater_check_now">アップデートを確認</string>
+    <string name="updater_up_to_date">最新バージョンです。</string>
+    <string name="lang_system">システム</string>
+</resources>

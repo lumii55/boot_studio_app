@@ -12,6 +12,38 @@
     <string name="studio_subtitle">Crie e edite animações de inicialização 100% offline.</string>
     <string name="studio_card_title">Começar uma nova animação</string>
     <string name="studio_card_desc">Importe um vídeo, GIF, imagens ou um bootanimation.zip pronto direto do seu celular.</string>
+    <string name="studio_import_media">Vídeo / GIF / ZIP</string>
+    <string name="studio_open_project">Abrir</string>
+    <string name="studio_save_project">Salvar .basproject</string>
+    <string name="studio_new_project">Novo</string>
+    <string name="studio_recent_projects">Projetos recentes</string>
+    <string name="studio_drag_focus_hint">Arraste na prévia para ajustar o ponto de corte</string>
+    <string name="studio_drag_layer_hint">Arraste na prévia para mover a camada selecionada</string>
+    <string name="studio_master_sequence">Sequência Principal</string>
+    <string name="studio_add_more_sources">Adicionar mais mídias</string>
+    <string name="studio_add_text">Adicionar texto</string>
+    <string name="studio_text_hint">Texto sobre a animação</string>
+    <string name="studio_add_image">Adicionar imagem</string>
+    <string name="studio_layers_empty">Nenhuma camada ainda. Adicione um texto ou logo para aparecer sobre a animação.</string>
+    <string name="studio_enable_audio">Ativar som no boot (audio.wav)</string>
+    <string name="studio_advanced_parts">Modo de Partes Avançadas</string>
+    <string name="studio_add_part">Adicionar parte</string>
+    <string name="studio_simple_parts_hint">O modo simples usa os 4 marcadores acima (Intro, Loop e Outro). Ative Partes Avançadas para controle completo.</string>
+    <string name="studio_output_title">Saída e Exportação</string>
+    <string name="studio_output_name">Nome da animação</string>
+    <string name="studio_framing">Enquadramento</string>
+    <string name="studio_resolution_presets">Resoluções prontas</string>
+    <string name="studio_apply_phone">Aplicar no celular</string>
+    <string name="studio_export_zip">Salvar .zip</string>
+    <string name="studio_export_module">Módulo flashável</string>
+
+    <string name="tool_sources">Mídias</string>
+    <string name="tool_layers">Camadas</string>
+    <string name="tool_audio">Áudio</string>
+    <string name="tool_parts">Partes</string>
+    <string name="audio_none">Sem som</string>
+    <string name="audio_from_video">Do vídeo</string>
+    <string name="audio_file">Arquivo de áudio</string>
 
     <string name="device_title">Celular</string>
     <string name="device_subtitle">Conexão direta por root com o módulo mínimo do BAS.</string>
@@ -61,6 +93,9 @@
     <string name="action_create">Criar</string>
     <string name="action_save">Salvar</string>
     <string name="action_clear">Limpar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_play">Tocar</string>
+    <string name="action_pause">Pausar</string>
 
     <string name="pull_dialog_title">Puxar animação do celular</string>
     <string name="pull_dialog_desc">Escolha se quer salvar o backup original de fábrica ou a animação ativa agora.</string>

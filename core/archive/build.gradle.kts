@@ -23,6 +23,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:media"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)

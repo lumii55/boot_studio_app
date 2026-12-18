@@ -75,6 +75,15 @@ interface LibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveRotationConfig(config: RotationConfigEntity)
+
+    @Query("SELECT * FROM saved_projects ORDER BY updatedAtMs DESC LIMIT 12")
+    fun observeSavedProjects(): Flow<List<SavedProjectEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSavedProject(project: SavedProjectEntity)
+
+    @Query("DELETE FROM saved_projects WHERE id = :id")
+    suspend fun deleteSavedProject(id: String)
 }
 
 @Database(
@@ -84,8 +93,9 @@ interface LibraryDao {
         PlaylistItemEntity::class,
         BootQueueEntity::class,
         RotationConfigEntity::class,
+        SavedProjectEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class BasDatabase : RoomDatabase() {
@@ -101,7 +111,7 @@ abstract class BasDatabase : RoomDatabase() {
                     context.applicationContext,
                     BasDatabase::class.java,
                     "bas_studio.db",
-                ).build().also { instance = it }
+                ).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

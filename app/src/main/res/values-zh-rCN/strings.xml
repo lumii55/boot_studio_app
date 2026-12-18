@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Boot Animation Studio</string>
+    <string name="nav_studio">工作室</string>
+    <string name="nav_device">设备</string>
+    <string name="nav_library">媒体库</string>
+    <string name="nav_settings">设置</string>
+    <string name="studio_title">工作室</string>
+    <string name="studio_subtitle">完全离线制作和编辑开机动画。</string>
+    <string name="studio_import_media">视频 / GIF / ZIP</string>
+    <string name="studio_open_project">打开</string>
+    <string name="studio_save_project">保存 .basproject</string>
+    <string name="studio_new_project">新建</string>
+    <string name="studio_recent_projects">最近项目</string>
+    <string name="studio_apply_phone">应用到手机</string>
+    <string name="studio_export_zip">保存 .zip</string>
+    <string name="studio_export_module">独立刷入模块</string>
+    <string name="tool_sources">素材</string>
+    <string name="tool_layers">图层</string>
+    <string name="tool_audio">音频</string>
+    <string name="tool_parts">片段</string>
+    <string name="device_title">设备</string>
+    <string name="device_quick_actions">手机操作</string>
+    <string name="action_request_root">授予 Root 权限</string>
+    <string name="action_install_module_now">安装精简模块</string>
+    <string name="action_reboot_now">立即重启</string>
+    <string name="action_reboot_later">稍后</string>
+    <string name="action_install_zip">安装 bootanimation.zip</string>
+    <string name="action_pull_phone">从手机提取</string>
+    <string name="action_rescan">重新扫描</string>
+    <string name="action_restore">恢复默认</string>
+    <string name="action_apply">应用</string>
+    <string name="action_test">测试</string>
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="test_lab_title">实时预览测试</string>
+    <string name="lib_tab_history">历史记录</string>
+    <string name="lib_tab_playlists">播放列表</string>
+    <string name="lib_tab_automation">轮换与队列</string>
+    <string name="settings_title">健康与设置</string>
+    <string name="updater_title">更新（应用与模块）</string>
+    <string name="updater_check_now">检查更新</string>
+    <string name="updater_up_to_date">已是最新版本。</string>
+    <string name="lang_system">跟随系统</string>
+</resources>

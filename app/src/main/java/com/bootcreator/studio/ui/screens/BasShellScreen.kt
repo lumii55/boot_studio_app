@@ -48,6 +48,7 @@ import androidx.navigation.compose.rememberNavController
 import com.bootcreator.studio.R
 import com.bootcreator.studio.ui.BasAppViewModel
 import com.bootcreator.studio.ui.BasUiState
+import com.bootcreator.studio.ui.StudioViewModel
 import com.bootcreator.studio.ui.navigation.BasDestination
 import com.bootcreator.studio.ui.theme.BasColors
 
@@ -55,8 +56,10 @@ import com.bootcreator.studio.ui.theme.BasColors
 @Composable
 fun BasShellScreen(
     appViewModel: BasAppViewModel = viewModel(),
+    studioViewModel: StudioViewModel = viewModel(),
 ) {
     val state by appViewModel.uiState.collectAsStateWithLifecycle()
+    val studioState by studioViewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: BasDestination.STUDIO.route
@@ -66,6 +69,12 @@ fun BasShellScreen(
         val msg = state.bannerMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         appViewModel.clearBannerMessage()
+    }
+
+    LaunchedEffect(studioState.statusMessage) {
+        val msg = studioState.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        studioViewModel.clearStatusMessage()
     }
 
     if (state.showRebootDialog) {
@@ -155,11 +164,12 @@ fun BasShellScreen(
                 modifier = Modifier.weight(1f),
             ) {
                 composable(BasDestination.STUDIO.route) {
-                    PlaceholderTab(
-                        title = stringResource(R.string.studio_title),
-                        subtitle = stringResource(R.string.studio_subtitle),
-                        cardTitle = stringResource(R.string.studio_card_title),
-                        cardBody = stringResource(R.string.studio_card_desc),
+                    StudioScreen(
+                        studioState = studioState,
+                        appState = state,
+                        studioViewModel = studioViewModel,
+                        onApplyBuiltZip = appViewModel::applyBuiltZipFile,
+                        onTestBuiltZip = appViewModel::testBuiltZipFile,
                     )
                 }
                 composable(BasDestination.DEVICE.route) {
@@ -306,56 +316,6 @@ private fun ModuleSetupBanner(
                     } else {
                         stringResource(R.string.action_install_short)
                     }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderTab(
-    title: String,
-    subtitle: String,
-    cardTitle: String,
-    cardBody: String,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = BasColors.Text,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = BasColors.Muted,
-            )
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-            border = BorderStroke(1.dp, BasColors.Line),
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = cardTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Accent,
-                )
-                Text(
-                    text = cardBody,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = BasColors.TextSoft,
                 )
             }
         }

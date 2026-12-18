@@ -260,6 +260,66 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun applyBuiltZipFile(zipFile: File, name: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            try {
+                when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(zipFile) }) {
+                    is ValidationResult.Invalid -> {
+                        _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
+                    }
+                    is ValidationResult.Valid -> {
+                        val res = rootBridge.injectAnimation(zipFile)
+                        if (res.success) {
+                            libraryRepository.recordAppliedHistory(name, zipFile, check.inspection)
+                            val probe = rootBridge.runDeviceProbe()
+                            _uiState.update {
+                                it.copy(
+                                    busyAction = false,
+                                    deviceProbe = probe ?: it.deviceProbe,
+                                    bannerMessage = "Animation applied! Reboot to see it.",
+                                )
+                            }
+                        } else {
+                            _uiState.update { it.copy(busyAction = false, bannerMessage = res.output) }
+                        }
+                    }
+                }
+            } finally {
+                zipFile.delete()
+            }
+        }
+    }
+
+    fun testBuiltZipFile(zipFile: File, name: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(zipFile) }) {
+                is ValidationResult.Invalid -> {
+                    zipFile.delete()
+                    _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
+                }
+                is ValidationResult.Valid -> {
+                    val stageDir = File(getApplication<Application>().cacheDir, "staging").apply { mkdirs() }
+                    val stagedFile = File(stageDir, "staged_bootanimation.zip")
+                    withContext(Dispatchers.IO) {
+                        zipFile.copyTo(stagedFile, overwrite = true)
+                        zipFile.delete()
+                    }
+                    val res = rootBridge.startPreview(stagedFile, timeoutSeconds = 15)
+                    _uiState.update {
+                        it.copy(
+                            busyAction = false,
+                            stagedAnimation = StagedAnimationUi(stagedFile, name, check.inspection),
+                            previewActive = res.success,
+                            bannerMessage = if (res.success) "Live preview running (15s)" else res.output,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun stageZipFromUri(uri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }

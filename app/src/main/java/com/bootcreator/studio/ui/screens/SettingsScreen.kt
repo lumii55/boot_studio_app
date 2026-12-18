@@ -294,7 +294,17 @@ fun SettingsScreen(
                     color = BasColors.TextSoft,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("" to stringResource(R.string.lang_system), "pt-BR" to "Português", "en" to "English").forEach { (tag, label) ->
+                    listOf(
+                        "" to stringResource(R.string.lang_system),
+                        "en" to "English",
+                        "pt-BR" to "Português",
+                        "es" to "Español",
+                        "fr" to "Français",
+                        "de" to "Deutsch",
+                        "it" to "Italiano",
+                        "ja" to "日本語",
+                        "zh-CN" to "简体中文",
+                    ).forEach { (tag, label) ->
                         FilterChip(
                             selected = state.settings.languageTag == tag,
                             onClick = { onLanguageSelected(tag) },

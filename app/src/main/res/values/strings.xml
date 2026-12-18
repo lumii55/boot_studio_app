@@ -12,6 +12,38 @@
     <string name="studio_subtitle">Create and edit boot animations 100% offline.</string>
     <string name="studio_card_title">Start a new animation</string>
     <string name="studio_card_desc">Import a video, GIF, image sequence, or existing bootanimation.zip right on your phone.</string>
+    <string name="studio_import_media">Video / GIF / ZIP</string>
+    <string name="studio_open_project">Open</string>
+    <string name="studio_save_project">Save .basproject</string>
+    <string name="studio_new_project">New</string>
+    <string name="studio_recent_projects">Recent projects</string>
+    <string name="studio_drag_focus_hint">Drag preview to adjust framing focus</string>
+    <string name="studio_drag_layer_hint">Drag preview to move the selected layer</string>
+    <string name="studio_master_sequence">Master Sequence</string>
+    <string name="studio_add_more_sources">Add more sources</string>
+    <string name="studio_add_text">Add text</string>
+    <string name="studio_text_hint">Overlay text</string>
+    <string name="studio_add_image">Add image</string>
+    <string name="studio_layers_empty">No overlay layers yet. Add text or a logo to display over your animation.</string>
+    <string name="studio_enable_audio">Enable boot audio (audio.wav)</string>
+    <string name="studio_advanced_parts">Advanced Parts mode</string>
+    <string name="studio_add_part">Add part</string>
+    <string name="studio_simple_parts_hint">Simple mode uses the 4 markers above (Intro, Loop, Outro). Enable Advanced Parts for full control.</string>
+    <string name="studio_output_title">Output &amp; Export</string>
+    <string name="studio_output_name">Animation name</string>
+    <string name="studio_framing">Framing</string>
+    <string name="studio_resolution_presets">Resolution presets</string>
+    <string name="studio_apply_phone">Apply to phone</string>
+    <string name="studio_export_zip">Save .zip</string>
+    <string name="studio_export_module">Flashable module</string>
+
+    <string name="tool_sources">Sources</string>
+    <string name="tool_layers">Layers</string>
+    <string name="tool_audio">Audio</string>
+    <string name="tool_parts">Parts</string>
+    <string name="audio_none">None</string>
+    <string name="audio_from_video">From video</string>
+    <string name="audio_file">Audio file</string>
 
     <string name="device_title">Device</string>
     <string name="device_subtitle">Direct root bridge with the minimal BAS module.</string>
@@ -61,6 +93,9 @@
     <string name="action_create">Create</string>
     <string name="action_save">Save</string>
     <string name="action_clear">Clear</string>
+    <string name="action_open">Open</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
 
     <string name="pull_dialog_title">Pull animation from phone</string>
     <string name="pull_dialog_desc">Choose whether to export the original stock backup or the currently active animation.</string>

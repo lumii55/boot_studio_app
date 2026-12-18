@@ -76,3 +76,13 @@ data class RotationConfigEntity(
     val overrideObjectSha256: String? = null,
     val overrideName: String? = null,
 )
+
+@Entity(tableName = "saved_projects")
+data class SavedProjectEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val snapshotJson: String,
+    val sourceCount: Int,
+    val durationSec: Float,
+    val updatedAtMs: Long,
+)
