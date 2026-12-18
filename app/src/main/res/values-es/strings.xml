@@ -61,6 +61,10 @@
     <string name="action_play">Reproducir</string>
     <string name="action_pause">Pausar</string>
     <string name="test_lab_title">Prueba en vivo</string>
+    <string name="compat_mode_title">Modo de compatibilidad (service.sh)</string>
+    <string name="compat_mode_desc">Actívalo solo si tu animación no aparece al reiniciar. Fuerza la aplicación durante el arranque.</string>
+    <string name="msg_compat_enabled">Modo de compatibilidad activado. Reinicia para aplicarlo al iniciar.</string>
+    <string name="msg_compat_disabled">Modo de compatibilidad desactivado. Usando el modo estándar.</string>
     <string name="library_title">Biblioteca</string>
     <string name="lib_tab_history">Historial</string>
     <string name="lib_tab_playlists">Listas</string>

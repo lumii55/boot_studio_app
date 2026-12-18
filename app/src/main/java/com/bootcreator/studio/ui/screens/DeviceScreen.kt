@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,6 +44,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +85,7 @@ fun DeviceScreen(
     onUseStagedNextBoot: () -> Unit,
     onQueueStaged: () -> Unit,
     onDiscardStaged: () -> Unit,
+    onToggleCompatBindMode: (Boolean) -> Unit,
 ) {
     var showPullChoice by remember { mutableStateOf(false) }
     var pullPreferStock by remember { mutableStateOf(true) }
@@ -414,6 +417,48 @@ fun DeviceScreen(
                             }
                         }
                     }
+                }
+            }
+
+            val compatEnabled = state.deviceProbe?.compatBindMode == true
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+                border = BorderStroke(1.dp, if (compatEnabled) BasColors.Accent.copy(alpha = 0.45f) else BasColors.Line),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = if (compatEnabled) BasColors.Accent else BasColors.TextSoft,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.compat_mode_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BasColors.Text,
+                        )
+                        Text(
+                            text = stringResource(R.string.compat_mode_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BasColors.Muted,
+                        )
+                    }
+                    Switch(
+                        checked = compatEnabled,
+                        enabled = !state.busyAction,
+                        onCheckedChange = onToggleCompatBindMode,
+                    )
                 }
             }
 

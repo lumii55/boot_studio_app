@@ -44,6 +44,10 @@
     <string name="action_play">Riproduci</string>
     <string name="action_pause">Pausa</string>
     <string name="test_lab_title">Anteprima dal vivo</string>
+    <string name="compat_mode_title">Modalità compatibilità (service.sh)</string>
+    <string name="compat_mode_desc">Attiva solo se l\'animazione non appare al riavvio. Forza l\'applicazione durante l\'avvio.</string>
+    <string name="msg_compat_enabled">Modalità compatibilità attiva. Riavvia per applicare.</string>
+    <string name="msg_compat_disabled">Modalità compatibilità disattivata. Modalità standard attiva.</string>
     <string name="lib_tab_history">Cronologia</string>
     <string name="lib_tab_playlists">Playlist</string>
     <string name="lib_tab_automation">Rotazione e coda</string>

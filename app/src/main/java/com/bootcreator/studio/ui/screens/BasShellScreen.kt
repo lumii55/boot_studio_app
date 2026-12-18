@@ -217,6 +217,7 @@ fun BasShellScreen(
                             )
                         },
                         onDiscardStaged = appViewModel::discardStagedAnimation,
+                        onToggleCompatBindMode = appViewModel::setCompatBindMode,
                     )
                 }
                 composable(BasDestination.LIBRARY.route) {

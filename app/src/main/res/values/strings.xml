@@ -123,6 +123,10 @@
     <string name="test_lab_start">Preview (15s)</string>
     <string name="test_lab_stop">Stop preview</string>
     <string name="badge_audio">Audio</string>
+    <string name="compat_mode_title">Compatibility mode (service.sh)</string>
+    <string name="compat_mode_desc">Only enable this if your custom animation does not show up after rebooting. Forces the module to apply it during startup.</string>
+    <string name="msg_compat_enabled">Compatibility mode enabled. Reboot to apply during startup.</string>
+    <string name="msg_compat_disabled">Compatibility mode disabled. Using standard mode.</string>
 
     <string name="library_title">Library</string>
     <string name="library_subtitle">History, playlists, boot rotation and boot queue.</string>

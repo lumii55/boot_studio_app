@@ -6,9 +6,37 @@ PREVIOUS_LOGFILE="$MODDIR/bas_module.previous.log"
 CACHE_FILE="$MODDIR/saved_paths.txt"
 SCHEMA_FILE="$MODDIR/.paths_schema"
 ENV_FILE="$MODDIR/.paths_environment"
+COMPAT_FLAG="$MODDIR/.compat_bind"
 LEGACY_COMPANION_PKG="com.bootcreator.companion"
 
 . "$MODDIR/path_utils.sh" || exit 0
+
+COMPAT_BOUND=0
+COMPAT_RESTARTED=0
+if [ -f "$COMPAT_FLAG" ] && saved_paths_are_valid "$CACHE_FILE"; then
+    while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
+        [ -n "$TARGET_PATH" ] || continue
+        is_valid_bootanimation_path "$TARGET_PATH" || continue
+        CUSTOM_FILE="$MODDIR$TARGET_PATH"
+        if [ -f "$CUSTOM_FILE" ] && [ -f "$TARGET_PATH" ]; then
+            BACKUP_PATH="$MODDIR/backup$TARGET_PATH"
+            if [ ! -f "$BACKUP_PATH" ]; then
+                mkdir -p "$(dirname "$BACKUP_PATH")"
+                if cp "$TARGET_PATH" "$BACKUP_PATH"; then
+                    chmod 600 "$BACKUP_PATH" 2>/dev/null || true
+                fi
+            fi
+            if mount --bind "$CUSTOM_FILE" "$TARGET_PATH" 2>/dev/null; then
+                chcon u:object_r:system_file:s0 "$TARGET_PATH" 2>/dev/null || true
+                COMPAT_BOUND=$((COMPAT_BOUND + 1))
+            fi
+        fi
+    done < "$CACHE_FILE"
+    if [ "$COMPAT_BOUND" -gt 0 ] && [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; then
+        setprop ctl.restart bootanim 2>/dev/null || true
+        COMPAT_RESTARTED=1
+    fi
+fi
 
 until [ "$(getprop sys.boot_completed)" = "1" ]; do
     sleep 1
@@ -25,7 +53,10 @@ log_msg() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$LOGFILE"
 }
 
-log_msg "--- Boot Animation Studio Minimal Module v2 Started ---"
+log_msg "--- Boot Animation Studio Module v2 Started ---"
+if [ "$COMPAT_BOUND" -gt 0 ]; then
+    log_msg "Compatibility mode applied to $COMPAT_BOUND target(s) (restarted=$COMPAT_RESTARTED)."
+fi
 
 if pm path "$LEGACY_COMPANION_PKG" >/dev/null 2>&1; then
     log_msg "Removing legacy companion APK ($LEGACY_COMPANION_PKG)..."
@@ -82,5 +113,5 @@ if [ -x "$MODDIR/rotate_boot.sh" ]; then
     /system/bin/sh "$MODDIR/rotate_boot.sh" >> "$LOGFILE" 2>&1 || true
 fi
 
-log_msg "Post-boot tasks finished. Exiting with zero background daemon."
+log_msg "Post-boot tasks finished."
 exit 0

@@ -44,6 +44,10 @@
     <string name="action_play">Lire</string>
     <string name="action_pause">Pause</string>
     <string name="test_lab_title">Aperçu en direct</string>
+    <string name="compat_mode_title">Mode de compatibilité (service.sh)</string>
+    <string name="compat_mode_desc">Activez uniquement si votre animation n\'apparaît pas au redémarrage. Force l\'application au démarrage.</string>
+    <string name="msg_compat_enabled">Mode de compatibilité activé. Redémarrez pour appliquer.</string>
+    <string name="msg_compat_disabled">Mode de compatibilité désactivé. Mode standard rétabli.</string>
     <string name="lib_tab_history">Historique</string>
     <string name="lib_tab_playlists">Playlists</string>
     <string name="lib_tab_automation">Rotation &amp; File</string>

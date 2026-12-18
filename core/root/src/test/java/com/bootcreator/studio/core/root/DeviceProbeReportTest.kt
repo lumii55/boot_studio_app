@@ -22,6 +22,7 @@ class DeviceProbeReportTest {
             "QMG_DETECTED=0",
             "GLOBAL_MOUNT_ACCESS=1",
             "CUSTOM_APPLIED=1",
+            "COMPAT_BIND=1",
             "BACKUP_KB=12400",
             "OBJECTS_KB=4500",
             "TARGET=/product/media/bootanimation.zip|1|1|1",
@@ -40,6 +41,7 @@ class DeviceProbeReportTest {
         assertFalse(report.qmgDetected)
         assertTrue(report.globalMountAccess)
         assertTrue(report.customApplied)
+        assertTrue(report.compatBindMode)
         assertEquals(12400L, report.backupKb)
         assertEquals(2, report.targets.size)
         assertEquals("/product/media/bootanimation.zip", report.targets[0].path)

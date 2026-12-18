@@ -434,6 +434,29 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(stagedAnimation = null) }
     }
 
+    fun setCompatBindMode(enabled: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAction = true) }
+            val res = rootBridge.setCompatBindMode(enabled)
+            val probe = rootBridge.runDeviceProbe()
+            val msg = if (res.success) {
+                getApplication<Application>().getString(
+                    if (enabled) com.bootcreator.studio.R.string.msg_compat_enabled
+                    else com.bootcreator.studio.R.string.msg_compat_disabled
+                )
+            } else {
+                res.output
+            }
+            _uiState.update {
+                it.copy(
+                    busyAction = false,
+                    deviceProbe = probe ?: it.deviceProbe?.copy(compatBindMode = enabled),
+                    bannerMessage = msg,
+                )
+            }
+        }
+    }
+
     fun pullAnimationForStudio(preferStockBackup: Boolean, onPulled: (File, String) -> Unit) {
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }

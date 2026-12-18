@@ -44,6 +44,10 @@
     <string name="action_play">Abspielen</string>
     <string name="action_pause">Pause</string>
     <string name="test_lab_title">Live-Vorschau</string>
+    <string name="compat_mode_title">Kompatibilitätsmodus (service.sh)</string>
+    <string name="compat_mode_desc">Nur aktivieren, wenn die Animation nach dem Neustart nicht erscheint. Erzwingt die Anwendung beim Start.</string>
+    <string name="msg_compat_enabled">Kompatibilitätsmodus aktiviert. Zum Anwenden neu starten.</string>
+    <string name="msg_compat_disabled">Kompatibilitätsmodus deaktiviert. Standardmodus aktiv.</string>
     <string name="lib_tab_history">Verlauf</string>
     <string name="lib_tab_playlists">Playlists</string>
     <string name="lib_tab_automation">Rotation &amp; Warteschlange</string>

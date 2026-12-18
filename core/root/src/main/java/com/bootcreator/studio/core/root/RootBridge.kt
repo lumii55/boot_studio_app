@@ -163,6 +163,17 @@ class RootBridge {
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
 
+    suspend fun setCompatBindMode(enabled: Boolean): RootCommandResult = withContext(Dispatchers.IO) {
+        val flagPath = "$MODULE_DIR/.compat_bind"
+        val cmd = if (enabled) {
+            writeTextCommand(flagPath, "1\n")
+        } else {
+            "rm -f ${shellQuote(flagPath)}"
+        }
+        val res = Shell.cmd(cmd).exec()
+        RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
+    }
+
     suspend fun startPreview(zipFile: File, timeoutSeconds: Int = 15): RootCommandResult = withContext(Dispatchers.IO) {
         if (!zipFile.isFile) return@withContext RootCommandResult(false, "Preview ZIP not found")
         val staged = "/data/local/tmp/bas_preview_stage.zip"

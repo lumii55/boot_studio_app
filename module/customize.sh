@@ -55,6 +55,7 @@ if [ -d "$OLDMOD" ] && [ "$OLDMOD" != "$MODPATH" ]; then
     preserve_file "$OLDMOD/.paths_schema" "$MODPATH/.paths_schema" "path schema marker" || true
     preserve_file "$OLDMOD/.paths_environment" "$MODPATH/.paths_environment" "path environment marker" || true
     preserve_file "$OLDMOD/system.prop" "$MODPATH/system.prop" "sound property state" || true
+    preserve_file "$OLDMOD/.compat_bind" "$MODPATH/.compat_bind" "compatibility mode setting" || true
     preserve_file "$OLDMOD/bas_module.log" "$MODPATH/bas_module.log" "module log" || true
     preserve_file "$OLDMOD/bas_module.previous.log" "$MODPATH/bas_module.previous.log" "previous module log" || true
     preserve_dir "$OLDMOD/backup" "$MODPATH/backup" "stock-animation backup vault" || true
@@ -62,7 +63,7 @@ if [ -d "$OLDMOD" ] && [ "$OLDMOD" != "$MODPATH" ]; then
     preserve_dir "$OLDMOD/automation" "$MODPATH/automation" "boot automation state" || true
 
     if [ -f "$OLDMOD/boot_server" ] || [ -f "$OLDMOD/companion.apk" ]; then
-        ui_print "- Upgrading from legacy v1.x module to v2 minimal module"
+        ui_print "- Upgrading from legacy v1.x module to v2 module"
     fi
 
     if saved_paths_are_valid "$OLDMOD/saved_paths.txt"; then

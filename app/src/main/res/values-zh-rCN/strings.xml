@@ -44,6 +44,10 @@
     <string name="action_play">播放</string>
     <string name="action_pause">暂停</string>
     <string name="test_lab_title">实时预览测试</string>
+    <string name="compat_mode_title">兼容模式 (service.sh)</string>
+    <string name="compat_mode_desc">仅在重启后未显示自定义动画时开启。将在开机过程中强制应用动画。</string>
+    <string name="msg_compat_enabled">兼容模式已开启。重启后生效。</string>
+    <string name="msg_compat_disabled">兼容模式已关闭，已恢复标准模式。</string>
     <string name="lib_tab_history">历史记录</string>
     <string name="lib_tab_playlists">播放列表</string>
     <string name="lib_tab_automation">轮换与队列</string>

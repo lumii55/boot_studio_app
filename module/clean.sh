@@ -16,6 +16,7 @@ while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         echo "Error: Invalid target path in scan cache."
         exit 1
     fi
+    umount "$TARGET_PATH" 2>/dev/null || true
     rm -f "$MODDIR$TARGET_PATH"
 done < "$CACHE_FILE"
 

@@ -123,6 +123,10 @@
     <string name="test_lab_start">Testar (15s)</string>
     <string name="test_lab_stop">Parar teste</string>
     <string name="badge_audio">Som</string>
+    <string name="compat_mode_title">Modo de compatibilidade (service.sh)</string>
+    <string name="compat_mode_desc">Ative apenas se a animação não aparecer depois de reiniciar. Força a troca durante a inicialização do celular.</string>
+    <string name="msg_compat_enabled">Modo de compatibilidade ativado. Reinicie para aplicar na inicialização.</string>
+    <string name="msg_compat_disabled">Modo de compatibilidade desativado. Usando o modo padrão.</string>
 
     <string name="library_title">Biblioteca</string>
     <string name="library_subtitle">Histórico, playlists, rotação e fila de animações.</string>
