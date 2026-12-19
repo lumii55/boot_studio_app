@@ -109,4 +109,12 @@
     <string name="onboarding_page2_bullet3">Alternez vos playlists automatiquement à chaque redémarrage</string>
     <string name="onboarding_page3_title">À votre image</string>
     <string name="onboarding_page3_desc">Choisissez votre thème maintenant. Vous pourrez le changer dans les Paramètres.</string>
+    <string name="onboarding_root_title">Comment souhaitez-vous utiliser l’app ?</string>
+    <string name="onboarding_root_desc">Choisissez une option pour continuer. L’application reste identique dans les deux cas.</string>
+    <string name="onboarding_root_yes_title">Utiliser avec Root</string>
+    <string name="onboarding_root_yes_desc">Demande l’accès root pour installer le module intégré, appliquer directement, prévisualiser 15s en direct, restaurer l’original et alterner les playlists.</string>
+    <string name="onboarding_root_no_title">Utiliser sans Root</string>
+    <string name="onboarding_root_no_desc">Ignore l’accès root pour le moment. Créez et éditez vos animations hors ligne dans le Studio et exportez le ZIP prêt à l’emploi.</string>
+    <string name="onboarding_root_granted">Accordé</string>
+    <string name="onboarding_root_later_note">Rien n’est bloqué — vous pourrez autoriser le root plus tard dans l’onglet Appareil.</string>
 </resources>

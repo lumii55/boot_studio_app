@@ -7,6 +7,7 @@ data class BasAppSettings(
     val themeMode: String = THEME_SYSTEM,
     val dynamicColor: Boolean = true,
     val onboardingCompleted: Boolean = false,
+    val rootModeEnabled: Boolean = true,
 ) {
     companion object {
         const val THEME_SYSTEM = "system"

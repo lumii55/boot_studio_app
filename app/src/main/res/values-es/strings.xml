@@ -137,4 +137,12 @@
     <string name="onboarding_page2_bullet3">Rota listas de reproducción automáticamente en cada reinicio</string>
     <string name="onboarding_page3_title">Hazlo tuyo</string>
     <string name="onboarding_page3_desc">Elige tu tema preferido ahora. Puedes cambiarlo cuando quieras en Ajustes.</string>
+    <string name="onboarding_root_title">¿Cómo quieres usar la app?</string>
+    <string name="onboarding_root_desc">Elige una opción para continuar. La app sigue siendo la misma en ambos modos.</string>
+    <string name="onboarding_root_yes_title">Usar con Root</string>
+    <string name="onboarding_root_yes_desc">Solicita permiso root para instalar el módulo integrado, aplicar animaciones directamente, probarlas 15s en vivo, restaurar la original y rotar listas.</string>
+    <string name="onboarding_root_no_title">Usar sin Root</string>
+    <string name="onboarding_root_no_desc">Omite el permiso root por ahora. Crea y edita animaciones sin conexión en el Estudio y exporta archivos ZIP listos.</string>
+    <string name="onboarding_root_granted">Concedido</string>
+    <string name="onboarding_root_later_note">Nada se bloquea — puedes dar permiso root más tarde en la pestaña Dispositivo.</string>
 </resources>

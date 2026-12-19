@@ -109,4 +109,12 @@
     <string name="onboarding_page2_bullet3">每次重启自动轮换播放列表中的动画</string>
     <string name="onboarding_page3_title">按你喜好定制</string>
     <string name="onboarding_page3_desc">现在选择你喜欢的主题，之后随时可在设置中更改。</string>
+    <string name="onboarding_root_title">你想如何使用此应用？</string>
+    <string name="onboarding_root_desc">选择一项以继续，两种模式下应用界面和功能保持一致。</string>
+    <string name="onboarding_root_yes_title">使用 Root 模式</string>
+    <string name="onboarding_root_yes_desc">请求 Root 权限以安装内置模块、直接应用动画、15 秒实时预览、随时恢复原厂动画及开机轮换播放列表。</string>
+    <string name="onboarding_root_no_title">不使用 Root</string>
+    <string name="onboarding_root_no_desc">暂不请求 Root 权限。在工作室中完全离线制作与编辑开机动画，并导出可直接刷入的 ZIP 文件。</string>
+    <string name="onboarding_root_granted">已授权</string>
+    <string name="onboarding_root_later_note">不会锁定任何功能——之后随时可在“设备”标签页中授予 Root 权限。</string>
 </resources>

@@ -109,4 +109,12 @@
     <string name="onboarding_page2_bullet3">Playlists automatisch bei jedem Neustart wechseln</string>
     <string name="onboarding_page3_title">Mach es zu deinem</string>
     <string name="onboarding_page3_desc">Wähle jetzt dein Design. Du kannst es jederzeit in den Einstellungen ändern.</string>
+    <string name="onboarding_root_title">Wie möchtest du die App nutzen?</string>
+    <string name="onboarding_root_desc">Wähle eine Option zum Fortfahren. Die App bleibt in beiden Fällen vollständig nutzbar.</string>
+    <string name="onboarding_root_yes_title">Mit Root nutzen</string>
+    <string name="onboarding_root_yes_desc">Fragt nach Root-Rechten für das integrierte Modul, direktes Anwenden, 15s-Live-Vorschau, Wiederherstellung und automatische Playlists.</string>
+    <string name="onboarding_root_no_title">Ohne Root nutzen</string>
+    <string name="onboarding_root_no_desc">Überspringt Root vorerst. Erstelle und bearbeite Animationen offline im Studio und exportiere fertige ZIP-Dateien.</string>
+    <string name="onboarding_root_granted">Erteilt</string>
+    <string name="onboarding_root_later_note">Nichts wird gesperrt — du kannst Root jederzeit später im Tab Gerät erlauben.</string>
 </resources>

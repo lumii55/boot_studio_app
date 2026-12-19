@@ -109,4 +109,12 @@
     <string name="onboarding_page2_bullet3">再起動ごとにプレイリストを自動ローテーション</string>
     <string name="onboarding_page3_title">自分好みにカスタマイズ</string>
     <string name="onboarding_page3_desc">好みのテーマを選んでください。後から設定画面でいつでも変更できます。</string>
+    <string name="onboarding_root_title">アプリの使い方を教えてください</string>
+    <string name="onboarding_root_desc">続けるにはどちらかを選択してください。どちらを選んでもアプリ機能は同じです。</string>
+    <string name="onboarding_root_yes_title">Rootありで使う</string>
+    <string name="onboarding_root_yes_desc">Root権限を要求し、内蔵モジュールの導入、直接適用、15秒ライブプレビュー、純正復元、プレイリスト自動切替が使えます。</string>
+    <string name="onboarding_root_no_title">Rootなしで使う</string>
+    <string name="onboarding_root_no_desc">Root権限は要求しません。スタジオでオフライン作成・編集し、ZIPファイルとして書き出せます。</string>
+    <string name="onboarding_root_granted">許可済み</string>
+    <string name="onboarding_root_later_note">後から「端末」タブでいつでもRootを許可できます。</string>
 </resources>

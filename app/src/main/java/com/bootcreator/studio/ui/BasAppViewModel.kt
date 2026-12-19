@@ -145,9 +145,13 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val bundled = runCatching { moduleExtractor.readMetadata() }.getOrNull()
             _uiState.update { it.copy(bundledModule = bundled) }
-            val status = rootBridge.requestRootAndCheck()
-            refreshRootDerivedState(status)
             val currentSettings = settingsRepository.settings.first()
+            if (currentSettings.onboardingCompleted && currentSettings.rootModeEnabled) {
+                val status = rootBridge.requestRootAndCheck()
+                refreshRootDerivedState(status)
+            } else {
+                _uiState.update { it.copy(checkingRoot = false) }
+            }
             if (currentSettings.autoCheckUpdates) {
                 checkForUpdates()
             }
@@ -182,9 +186,23 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
 
     fun requestRootAccess() {
         viewModelScope.launch {
+            settingsRepository.setRootModeEnabled(true)
             _uiState.update { it.copy(checkingRoot = true) }
             val status = rootBridge.requestRootAndCheck()
             refreshRootDerivedState(status)
+        }
+    }
+
+    fun chooseOnboardingRootMode(useRoot: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setRootModeEnabled(useRoot)
+            if (useRoot) {
+                _uiState.update { it.copy(checkingRoot = true) }
+                val status = rootBridge.requestRootAndCheck()
+                refreshRootDerivedState(status)
+            } else {
+                _uiState.update { it.copy(checkingRoot = false) }
+            }
         }
     }
 

@@ -23,17 +23,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +49,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.data.BasAppSettings
+import com.bootcreator.studio.ui.components.StatusPill
 import com.bootcreator.studio.ui.theme.BasColors
 import com.bootcreator.studio.ui.theme.BasRadius
 import com.bootcreator.studio.ui.theme.isDynamicColorSupported
@@ -68,13 +74,20 @@ import kotlinx.coroutines.launch
 fun OnboardingScreen(
     themeMode: String,
     dynamicColor: Boolean,
+    rootGranted: Boolean,
     onThemeModeSelected: (String) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onChooseRootMode: (Boolean) -> Unit,
     onFinish: () -> Unit,
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    val isRootPage = pagerState.currentPage == 1
     val isLastPage = pagerState.currentPage == 2
+    var selectedUseRoot by remember { mutableStateOf<Boolean?>(null) }
+    var rootChoiceApplied by remember { mutableStateOf(false) }
+
+    val primaryEnabled = !isRootPage || selectedUseRoot != null
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -109,7 +122,15 @@ fun OnboardingScreen(
                     )
                 }
                 if (!isLastPage) {
-                    TextButton(onClick = onFinish) {
+                    TextButton(
+                        onClick = {
+                            if (!rootChoiceApplied) {
+                                onChooseRootMode(selectedUseRoot ?: false)
+                                rootChoiceApplied = true
+                            }
+                            onFinish()
+                        },
+                    ) {
                         Text(
                             text = stringResource(R.string.onboarding_skip),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -140,18 +161,15 @@ fun OnboardingScreen(
                             Icons.Rounded.WifiOff to stringResource(R.string.onboarding_page1_bullet3),
                         ),
                     )
-                    1 -> OnboardingFeaturePage(
-                        heroIcon = Icons.Rounded.PhoneAndroid,
-                        heroStart = MaterialTheme.colorScheme.secondaryContainer,
-                        heroEnd = MaterialTheme.colorScheme.primaryContainer,
-                        heroTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        title = stringResource(R.string.onboarding_page2_title),
-                        description = stringResource(R.string.onboarding_page2_desc),
-                        highlights = listOf(
-                            Icons.Rounded.PlayCircle to stringResource(R.string.onboarding_page2_bullet1),
-                            Icons.Rounded.Restore to stringResource(R.string.onboarding_page2_bullet2),
-                            Icons.AutoMirrored.Rounded.PlaylistPlay to stringResource(R.string.onboarding_page2_bullet3),
-                        ),
+                    1 -> OnboardingRootPage(
+                        selectedUseRoot = selectedUseRoot,
+                        rootGranted = rootGranted,
+                        onSelect = { useRoot ->
+                            if (selectedUseRoot != useRoot) {
+                                selectedUseRoot = useRoot
+                                rootChoiceApplied = false
+                            }
+                        },
                     )
                     else -> OnboardingThemePage(
                         themeMode = themeMode,
@@ -194,14 +212,30 @@ fun OnboardingScreen(
 
                 Button(
                     onClick = {
-                        if (isLastPage) {
-                            onFinish()
-                        } else {
-                            scope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                        when {
+                            isRootPage -> {
+                                val choice = selectedUseRoot ?: return@Button
+                                onChooseRootMode(choice)
+                                rootChoiceApplied = true
+                                scope.launch {
+                                    pagerState.animateScrollToPage(2)
+                                }
+                            }
+                            isLastPage -> {
+                                if (!rootChoiceApplied) {
+                                    onChooseRootMode(selectedUseRoot ?: false)
+                                    rootChoiceApplied = true
+                                }
+                                onFinish()
+                            }
+                            else -> {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
                             }
                         }
                     },
+                    enabled = primaryEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -305,6 +339,154 @@ private fun OnboardingFeaturePage(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingRootPage(
+    selectedUseRoot: Boolean?,
+    rootGranted: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(92.dp)
+                .clip(RoundedCornerShape(BasRadius.Xl))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            MaterialTheme.colorScheme.primaryContainer,
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.VerifiedUser,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(44.dp),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = stringResource(R.string.onboarding_root_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.onboarding_root_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+
+        OnboardingModeOptionCard(
+            icon = Icons.Rounded.PhoneAndroid,
+            title = stringResource(R.string.onboarding_root_yes_title),
+            description = stringResource(R.string.onboarding_root_yes_desc),
+            badgeText = if (rootGranted) stringResource(R.string.onboarding_root_granted) else null,
+            selected = selectedUseRoot == true,
+            onClick = { onSelect(true) },
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OnboardingModeOptionCard(
+            icon = Icons.Rounded.FolderZip,
+            title = stringResource(R.string.onboarding_root_no_title),
+            description = stringResource(R.string.onboarding_root_no_desc),
+            badgeText = null,
+            selected = selectedUseRoot == false,
+            onClick = { onSelect(false) },
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.onboarding_root_later_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = BasColors.Muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun OnboardingModeOptionCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    badgeText: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(BasRadius.Lg),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(24.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (badgeText != null) {
+                        StatusPill(text = badgeText, color = BasColors.Success)
+                    }
+                }
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }

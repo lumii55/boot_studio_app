@@ -76,8 +76,10 @@ fun BasShellScreen(
         OnboardingScreen(
             themeMode = state.settings.themeMode,
             dynamicColor = state.settings.dynamicColor,
+            rootGranted = state.moduleStatus.rootGranted,
             onThemeModeSelected = appViewModel::setThemeMode,
             onDynamicColorChanged = appViewModel::setDynamicColor,
+            onChooseRootMode = appViewModel::chooseOnboardingRootMode,
             onFinish = appViewModel::completeOnboarding,
         )
         return

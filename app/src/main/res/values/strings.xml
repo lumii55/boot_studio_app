@@ -307,4 +307,12 @@
     <string name="onboarding_page2_bullet3">Rotate playlists automatically on every reboot</string>
     <string name="onboarding_page3_title">Make it yours</string>
     <string name="onboarding_page3_desc">Pick your preferred theme now. You can change it anytime in Settings.</string>
+    <string name="onboarding_root_title">How would you like to use the app?</string>
+    <string name="onboarding_root_desc">Choose an option to continue. Both keep the full app available.</string>
+    <string name="onboarding_root_yes_title">Use with Root</string>
+    <string name="onboarding_root_yes_desc">Requests root permission to install the built-in module, apply animations directly, preview live for 15s, restore stock anytime, and rotate playlists.</string>
+    <string name="onboarding_root_no_title">Use without Root</string>
+    <string name="onboarding_root_no_desc">Skips root permission for now. Create and edit boot animations offline in the Studio and export ready-to-flash ZIP files.</string>
+    <string name="onboarding_root_granted">Granted</string>
+    <string name="onboarding_root_later_note">Nothing is locked — you can allow root anytime later in the Device tab.</string>
 </resources>

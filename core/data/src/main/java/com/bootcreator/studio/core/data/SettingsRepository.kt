@@ -22,6 +22,7 @@ class SettingsRepository(private val context: Context) {
             themeMode = prefs[KEY_THEME_MODE] ?: BasAppSettings.THEME_SYSTEM,
             dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: true,
             onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
+            rootModeEnabled = prefs[KEY_ROOT_MODE_ENABLED] ?: true,
         )
     }
 
@@ -49,6 +50,10 @@ class SettingsRepository(private val context: Context) {
         context.basSettingsDataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
     }
 
+    suspend fun setRootModeEnabled(enabled: Boolean) {
+        context.basSettingsDataStore.edit { it[KEY_ROOT_MODE_ENABLED] = enabled }
+    }
+
     companion object {
         private val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         private val KEY_PREFER_ROOT_APK_INSTALL = booleanPreferencesKey("prefer_root_apk_install")
@@ -56,5 +61,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        private val KEY_ROOT_MODE_ENABLED = booleanPreferencesKey("root_mode_enabled")
     }
 }

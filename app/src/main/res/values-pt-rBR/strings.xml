@@ -307,4 +307,12 @@
     <string name="onboarding_page2_bullet3">Alterne playlists automaticamente a cada reinicialização</string>
     <string name="onboarding_page3_title">Deixe com a sua cara</string>
     <string name="onboarding_page3_desc">Escolha o tema agora — você pode mudar quando quiser nas Configurações.</string>
+    <string name="onboarding_root_title">Como você quer usar o app?</string>
+    <string name="onboarding_root_desc">Escolha uma opção para continuar. O app continua igual nos dois modos.</string>
+    <string name="onboarding_root_yes_title">Usar com Root</string>
+    <string name="onboarding_root_yes_desc">Pede permissão root para instalar o módulo integrado, aplicar animações direto, fazer prévia ao vivo de 15s, restaurar a original e alternar playlists.</string>
+    <string name="onboarding_root_no_title">Usar sem Root</string>
+    <string name="onboarding_root_no_desc">Não pede permissão root agora. Crie e edite animações offline no Estúdio e exporte o arquivo ZIP pronto para usar como preferir.</string>
+    <string name="onboarding_root_granted">Permitido</string>
+    <string name="onboarding_root_later_note">Nada fica bloqueado — você pode permitir o root depois quando quiser na aba Celular.</string>
 </resources>
