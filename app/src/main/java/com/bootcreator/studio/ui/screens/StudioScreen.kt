@@ -1,5 +1,6 @@
 package com.bootcreator.studio.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -19,10 +20,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,8 +46,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Delete
@@ -53,6 +57,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -64,8 +69,6 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -95,15 +98,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.archive.DiagnosticSeverity
+import com.bootcreator.studio.core.data.SavedProjectEntity
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FramingMode
 import com.bootcreator.studio.core.media.OutputImageFormat
@@ -114,10 +124,11 @@ import com.bootcreator.studio.ui.MarkerSlot
 import com.bootcreator.studio.ui.StudioUiState
 import com.bootcreator.studio.ui.StudioViewModel
 import com.bootcreator.studio.ui.components.CapCutTimeline
-import com.bootcreator.studio.ui.components.StatusPill
+import com.bootcreator.studio.ui.components.MetaLine
 import com.bootcreator.studio.ui.components.StudioPreviewStage
 import com.bootcreator.studio.ui.components.formatBytes
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.BasRadius
 import java.io.File
 import java.util.Locale
 
@@ -145,6 +156,7 @@ fun StudioScreen(
     var textDraft by remember { mutableStateOf("") }
     var pendingAudioSection by remember { mutableStateOf(AudioSection.LOOP) }
     val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(appState.deviceProbe) {
         studioViewModel.updateDeviceHints(
@@ -184,14 +196,26 @@ fun StudioScreen(
     if (showAddTextDialog) {
         AlertDialog(
             onDismissRequest = { showAddTextDialog = false },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.studio_add_text), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.studio_add_text), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = textDraft,
                     onValueChange = { textDraft = it },
                     label = { Text(stringResource(R.string.studio_text_hint)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (textDraft.isNotBlank()) {
+                                studioViewModel.addTextLayer(textDraft)
+                                textDraft = ""
+                                showAddTextDialog = false
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        }
+                    ),
                 )
             },
             confirmButton = {
@@ -202,14 +226,17 @@ fun StudioScreen(
                         showAddTextDialog = false
                     },
                     enabled = textDraft.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 ) {
                     Text(stringResource(R.string.action_create))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddTextDialog = false }) {
-                    Text(stringResource(R.string.action_close))
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -230,12 +257,20 @@ fun StudioScreen(
         return
     }
 
+    BackHandler(enabled = true) {
+        if (activeTool != null) {
+            activeTool = null
+        } else {
+            studioViewModel.newProject()
+        }
+    }
+
     if (showExportSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showExportSheet = false },
             sheetState = sheetState,
-            containerColor = BasColors.SurfaceRaised,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             ExportOutputSheetContent(
                 studioState = studioState,
@@ -262,14 +297,14 @@ fun StudioScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BasColors.BgDeep)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .navigationBarsPadding(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BasColors.Surface)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -283,34 +318,31 @@ fun StudioScreen(
                         studioViewModel.newProject()
                     },
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = BasColors.Text)
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = project.output.name.ifBlank { project.projectName },
                         style = MaterialTheme.typography.titleMedium,
-                        color = BasColors.Text,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = "${project.output.width}×${project.output.height} · ${project.output.fps} FPS · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BasColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    MetaLine("${project.output.width}×${project.output.height} · ${project.output.fps} FPS · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}")
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = studioViewModel::undo,
                     enabled = studioState.canUndo,
-                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Undo,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_undo),
                         tint = if (studioState.canUndo) BasColors.TextSoft else BasColors.Muted.copy(alpha = 0.35f),
                         modifier = Modifier.size(20.dp),
                     )
@@ -318,11 +350,10 @@ fun StudioScreen(
                 IconButton(
                     onClick = studioViewModel::redo,
                     enabled = studioState.canRedo,
-                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Redo,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_redo),
                         tint = if (studioState.canRedo) BasColors.TextSoft else BasColors.Muted.copy(alpha = 0.35f),
                         modifier = Modifier.size(20.dp),
                     )
@@ -330,25 +361,23 @@ fun StudioScreen(
                 IconButton(
                     onClick = { saveProjectPicker.launch("${project.output.name.ifBlank { "project" }}.basproject") },
                     enabled = !studioState.busy,
-                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Save,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_save_project),
                         tint = BasColors.TextSoft,
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Spacer(Modifier.width(4.dp))
                 Button(
                     onClick = { showExportSheet = true },
                     enabled = !studioState.busy,
                     shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(end = 6.dp).heightIn(min = 40.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BasColors.Accent,
-                        contentColor = BasColors.BgDeep,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text(
@@ -360,12 +389,19 @@ fun StudioScreen(
             }
         }
 
-        studioState.exportProgress?.let { prog ->
+        val exportProg = studioState.exportProgress
+        if (exportProg != null) {
             LinearProgressIndicator(
-                progress = { prog.fraction },
+                progress = { exportProg.fraction },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = BasColors.Accent,
-                trackColor = BasColors.SurfaceSoft,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+        } else if (studioState.busy) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
         }
 
@@ -373,7 +409,7 @@ fun StudioScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             StudioPreviewStage(
@@ -400,7 +436,7 @@ fun StudioScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 2.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(BasColors.Bg.copy(alpha = 0.72f))
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.78f))
                     .padding(horizontal = 10.dp, vertical = 3.dp),
             ) {
                 Text(
@@ -411,21 +447,20 @@ fun StudioScreen(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = BasColors.TextSoft,
-                    fontSize = 10.sp,
                 )
             }
         }
 
         Surface(
-            color = BasColors.Surface,
-            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-            border = BorderStroke(1.dp, BasColors.Line),
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = BasRadius.Lg, topEnd = BasRadius.Lg),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -434,62 +469,57 @@ fun StudioScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = studioViewModel::toggleMuted,
-                            modifier = Modifier.size(34.dp),
-                        ) {
+                        IconButton(onClick = studioViewModel::toggleMuted) {
                             Icon(
                                 imageVector = if (studioState.muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = null,
+                                contentDescription = stringResource(if (studioState.muted) R.string.cd_unmute else R.string.cd_mute),
                                 tint = BasColors.TextSoft,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                        IconButton(
-                            onClick = studioViewModel::resetFocus,
-                            modifier = Modifier.size(34.dp),
-                        ) {
+                        IconButton(onClick = studioViewModel::resetFocus) {
                             Icon(
                                 Icons.Rounded.CenterFocusStrong,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.cd_reset_focus),
                                 tint = BasColors.TextSoft,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
 
+                    val playLabel = stringResource(if (studioState.isPlaying) R.string.action_pause else R.string.action_play)
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
                                     listOf(BasColors.Accent, BasColors.Accent2)
                                 )
                             )
-                            .clickable(onClick = studioViewModel::togglePlayback),
+                            .semantics { contentDescription = playLabel }
+                            .clickable(role = Role.Button, onClick = studioViewModel::togglePlayback),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (studioState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = null,
                             tint = BasColors.BgDeep,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(26.dp),
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(BasColors.SurfaceSoft)
-                            .border(1.dp, BasColors.Line, RoundedCornerShape(50))
-                            .clickable { showExportSheet = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    Surface(
+                        onClick = { showExportSheet = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Text(
                             text = "${project.output.format.name} · ${project.output.fps} FPS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BasColors.Accent,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -567,9 +597,8 @@ fun StudioScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(BasColors.BgDeep)
-                                .border(1.dp, BasColors.Line, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(BasRadius.Md))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -587,20 +616,22 @@ fun StudioScreen(
                                         EditorTool.PARTS -> stringResource(R.string.tool_parts)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BasColors.Text,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                IconButton(
-                                    onClick = { activeTool = null },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = null, tint = BasColors.Muted, modifier = Modifier.size(18.dp))
+                                IconButton(onClick = { activeTool = null }) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.cd_close_panel),
+                                        tint = BasColors.Muted,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
                             }
 
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 210.dp)
+                                    .heightIn(max = 220.dp)
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -610,34 +641,30 @@ fun StudioScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(BasColors.Surface)
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    .clip(RoundedCornerShape(BasRadius.Md))
+                                                    .background(MaterialTheme.colorScheme.surface)
+                                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
                                                         "${idx + 1}. ${src.name}",
-                                                        color = BasColors.Text,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         style = MaterialTheme.typography.bodyMedium,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
-                                                    Text(
-                                                        "${src.type.name} · ${src.width}×${src.height} · ${String.format(Locale.US, "%.1fs", src.durationSec)}",
-                                                        color = BasColors.Muted,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                    )
+                                                    MetaLine("${src.type.name} · ${src.width}×${src.height} · ${String.format(Locale.US, "%.1fs", src.durationSec)}")
                                                 }
-                                                IconButton(onClick = { studioViewModel.moveSource(idx, -1) }, enabled = idx > 0, modifier = Modifier.size(32.dp)) {
-                                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                IconButton(onClick = { studioViewModel.moveSource(idx, -1) }, enabled = idx > 0) {
+                                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up), modifier = Modifier.size(18.dp))
                                                 }
-                                                IconButton(onClick = { studioViewModel.moveSource(idx, 1) }, enabled = idx < project.sources.lastIndex, modifier = Modifier.size(32.dp)) {
-                                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                IconButton(onClick = { studioViewModel.moveSource(idx, 1) }, enabled = idx < project.sources.lastIndex) {
+                                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.cd_move_down), modifier = Modifier.size(18.dp))
                                                 }
-                                                IconButton(onClick = { studioViewModel.removeSource(src.id) }, modifier = Modifier.size(32.dp)) {
-                                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger, modifier = Modifier.size(18.dp))
+                                                IconButton(onClick = { studioViewModel.removeSource(src.id) }) {
+                                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger, modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                         }
@@ -677,22 +704,19 @@ fun StudioScreen(
                                             Text(stringResource(R.string.studio_layers_empty), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
                                         } else {
                                             val palette = listOf(
-                                                0xFFFFFFFF.toInt(),
-                                                0xFF6FE3F4.toInt(),
-                                                0xFF67DEA3.toInt(),
-                                                0xFFFFBD70.toInt(),
-                                                0xFFFF7389.toInt(),
-                                                0xFF8EA3FF.toInt(),
-                                                0xFF000000.toInt(),
+                                                0xFFFFFFFF.toInt() to R.string.cd_color_white,
+                                                0xFF6FE3F4.toInt() to R.string.cd_color_cyan,
+                                                0xFF67DEA3.toInt() to R.string.cd_color_green,
+                                                0xFFFFBD70.toInt() to R.string.cd_color_amber,
+                                                0xFFFF7389.toInt() to R.string.cd_color_rose,
+                                                0xFF8EA3FF.toInt() to R.string.cd_color_lavender,
+                                                0xFF000000.toInt() to R.string.cd_color_black,
                                             )
                                             project.layers.forEach { layer ->
-                                                val selected = studioState.selectedLayerId == layer.id
-                                                Card(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    colors = CardDefaults.cardColors(
-                                                        containerColor = if (selected) BasColors.SurfaceSoft else BasColors.Surface,
-                                                    ),
-                                                    border = if (selected) BorderStroke(1.dp, BasColors.Accent) else null,
+                                                val isSelected = studioState.selectedLayerId == layer.id
+                                                Surface(
+                                                    shape = RoundedCornerShape(BasRadius.Md),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
                                                 ) {
                                                     Column(
                                                         modifier = Modifier.padding(10.dp),
@@ -703,7 +727,7 @@ fun StudioScreen(
                                                             horizontalArrangement = Arrangement.SpaceBetween,
                                                             verticalAlignment = Alignment.CenterVertically,
                                                         ) {
-                                                            TextButton(onClick = { studioViewModel.selectLayer(if (selected) null else layer.id) }) {
+                                                            TextButton(onClick = { studioViewModel.selectLayer(if (isSelected) null else layer.id) }) {
                                                                 Icon(Icons.Rounded.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                                                                 Spacer(Modifier.width(6.dp))
                                                                 Text(if (layer.kind == CompositionLayerKind.TEXT) layer.text else layer.label)
@@ -714,33 +738,60 @@ fun StudioScreen(
                                                                     onCheckedChange = { studioViewModel.updateLayer(layer.copy(visible = it)) },
                                                                 )
                                                                 IconButton(onClick = { studioViewModel.removeLayer(layer.id) }) {
-                                                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                                                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
                                                                 }
                                                             }
                                                         }
-                                                        if (selected) {
+                                                        if (isSelected) {
                                                             if (layer.kind == CompositionLayerKind.TEXT) {
                                                                 OutlinedTextField(
                                                                     value = layer.text,
                                                                     onValueChange = { studioViewModel.updateLayer(layer.copy(text = it, label = it.take(20))) },
                                                                     label = { Text(stringResource(R.string.studio_text_hint)) },
                                                                     singleLine = true,
+                                                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                                                     modifier = Modifier.fillMaxWidth(),
                                                                 )
-                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                                    palette.forEach { argb ->
+                                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                    palette.forEach { (argb, nameRes) ->
+                                                                        val colorName = stringResource(nameRes)
+                                                                        val chosen = layer.colorArgb == argb
                                                                         Box(
                                                                             modifier = Modifier
-                                                                                .size(26.dp)
+                                                                                .size(40.dp)
                                                                                 .clip(CircleShape)
-                                                                                .background(Color(argb))
-                                                                                .border(
-                                                                                    width = if (layer.colorArgb == argb) 2.dp else 1.dp,
-                                                                                    color = if (layer.colorArgb == argb) BasColors.Accent else BasColors.Line,
-                                                                                    shape = CircleShape,
-                                                                                )
-                                                                                .clickable { studioViewModel.updateLayer(layer.copy(colorArgb = argb)) },
-                                                                        )
+                                                                                .semantics {
+                                                                                    contentDescription = colorName
+                                                                                    selected = chosen
+                                                                                }
+                                                                                .clickable(role = Role.Button) {
+                                                                                    studioViewModel.updateLayer(layer.copy(colorArgb = argb))
+                                                                                },
+                                                                            contentAlignment = Alignment.Center,
+                                                                        ) {
+                                                                            Box(
+                                                                                modifier = Modifier
+                                                                                    .size(30.dp)
+                                                                                    .clip(CircleShape)
+                                                                                    .background(Color(argb))
+                                                                                    .border(
+                                                                                        width = if (chosen) 2.dp else 1.dp,
+                                                                                        color = if (chosen) BasColors.Accent else BasColors.Line,
+                                                                                        shape = CircleShape,
+                                                                                    ),
+                                                                                contentAlignment = Alignment.Center,
+                                                                            ) {
+                                                                                if (chosen) {
+                                                                                    Icon(
+                                                                                        Icons.Rounded.Check,
+                                                                                        contentDescription = null,
+                                                                                        tint = if (argb == 0xFF000000.toInt()) Color.White else BasColors.BgDeep,
+                                                                                        modifier = Modifier.size(16.dp),
+                                                                                    )
+                                                                                }
+                                                                            }
+                                                                        }
                                                                     }
                                                                 }
                                                             }
@@ -810,7 +861,7 @@ fun StudioScreen(
                                         ) {
                                             Icon(Icons.Rounded.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.studio_drag_focus_hint))
+                                            Text(stringResource(R.string.cd_reset_focus))
                                         }
                                     }
 
@@ -820,7 +871,7 @@ fun StudioScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Text(stringResource(R.string.studio_enable_audio), color = BasColors.Text)
+                                            Text(stringResource(R.string.studio_enable_audio), color = MaterialTheme.colorScheme.onSurface)
                                             Switch(checked = project.audio.enabled, onCheckedChange = studioViewModel::setAudioEnabled)
                                         }
                                         if (project.audio.enabled) {
@@ -866,7 +917,7 @@ fun StudioScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Text(stringResource(R.string.studio_advanced_parts), color = BasColors.Text)
+                                            Text(stringResource(R.string.studio_advanced_parts), color = MaterialTheme.colorScheme.onSurface)
                                             Switch(
                                                 checked = project.advancedPartsEnabled,
                                                 onCheckedChange = studioViewModel::setAdvancedPartsEnabled,
@@ -874,9 +925,9 @@ fun StudioScreen(
                                         }
                                         if (project.advancedPartsEnabled) {
                                             project.parts.forEach { part ->
-                                                Card(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    colors = CardDefaults.cardColors(containerColor = BasColors.Surface),
+                                                Surface(
+                                                    shape = RoundedCornerShape(BasRadius.Md),
+                                                    color = MaterialTheme.colorScheme.surface,
                                                 ) {
                                                     Column(
                                                         modifier = Modifier.padding(10.dp),
@@ -887,9 +938,9 @@ fun StudioScreen(
                                                             horizontalArrangement = Arrangement.SpaceBetween,
                                                             verticalAlignment = Alignment.CenterVertically,
                                                         ) {
-                                                            Text(part.folder, color = BasColors.Text, style = MaterialTheme.typography.titleSmall)
-                                                            IconButton(onClick = { studioViewModel.removePart(part.id) }, modifier = Modifier.size(30.dp)) {
-                                                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger, modifier = Modifier.size(18.dp))
+                                                            Text(part.folder, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                                                            IconButton(onClick = { studioViewModel.removePart(part.id) }) {
+                                                                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger, modifier = Modifier.size(18.dp))
                                                             }
                                                         }
                                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -906,12 +957,12 @@ fun StudioScreen(
                                                             FilterChip(
                                                                 selected = part.type == "p",
                                                                 onClick = { studioViewModel.updatePart(part.copy(type = "p")) },
-                                                                label = { Text("p") },
+                                                                label = { Text(stringResource(R.string.part_type_pause)) },
                                                             )
                                                             FilterChip(
                                                                 selected = part.type == "c",
                                                                 onClick = { studioViewModel.updatePart(part.copy(type = "c")) },
-                                                                label = { Text("c") },
+                                                                label = { Text(stringResource(R.string.part_type_complete)) },
                                                             )
                                                             FilterChip(
                                                                 selected = part.pause > 0,
@@ -951,7 +1002,7 @@ fun StudioScreen(
                     }
                 }
 
-                HorizontalDivider(color = BasColors.Line)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1000,9 +1051,36 @@ private fun StudioHomeView(
     onCreateNew: () -> Unit,
     onOpenProject: () -> Unit,
     onPullFromPhone: () -> Unit,
-    onOpenRecent: (com.bootcreator.studio.core.data.SavedProjectEntity) -> Unit,
+    onOpenRecent: (SavedProjectEntity) -> Unit,
     onDeleteRecent: (String) -> Unit,
 ) {
+    var pendingDeleteRecent by remember { mutableStateOf<SavedProjectEntity?>(null) }
+
+    pendingDeleteRecent?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteRecent = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.confirm_delete_title), color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.confirm_delete_desc, target.name), color = BasColors.TextSoft) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteRecent(target.id)
+                        pendingDeleteRecent = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.BgDeep),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteRecent = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1010,95 +1088,95 @@ private fun StudioHomeView(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        if (studioState.busy) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(BasColors.Accent.copy(alpha = 0.25f), BasColors.Accent2.copy(alpha = 0.25f))
-                            )
-                        )
-                        .border(1.dp, BasColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = BasColors.Accent, modifier = Modifier.size(22.dp))
-                }
-                Column {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = BasColors.Text)
-                    Text(stringResource(R.string.studio_subtitle), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
-                }
+            Icon(
+                Icons.Rounded.MovieCreation,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+            )
+            Column {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.studio_subtitle), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF10253D),
-                            Color(0xFF0E172B),
-                            Color(0xFF1A1E40),
+        Surface(
+            onClick = onCreateNew,
+            enabled = !studioState.busy,
+            shape = RoundedCornerShape(BasRadius.Xl),
+            color = Color.Transparent,
+            border = BorderStroke(
+                width = 1.2.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        BasColors.Accent.copy(alpha = 0.55f),
+                        BasColors.Accent2.copy(alpha = 0.45f),
+                    )
+                ),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0xFF10253D),
+                                Color(0xFF0E172B),
+                                Color(0xFF1A1E40),
+                            )
                         )
                     )
-                )
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            BasColors.Accent.copy(alpha = 0.55f),
-                            BasColors.Accent2.copy(alpha = 0.45f),
-                        )
-                    ),
-                    shape = RoundedCornerShape(26.dp),
-                )
-                .clickable(enabled = !studioState.busy, onClick = onCreateNew)
-                .padding(horizontal = 24.dp, vertical = 30.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 24.dp, vertical = 30.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(62.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(BasColors.Accent, BasColors.Accent2)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = BasColors.BgDeep,
-                        modifier = Modifier.size(34.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(BasColors.Accent, BasColors.Accent2)
+                                )
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = BasColors.BgDeep,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.studio_new_project_hero),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.studio_hero_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BasColors.TextSoft,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.studio_new_project_hero),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = BasColors.Text,
-                )
-                Text(
-                    text = stringResource(R.string.studio_hero_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = BasColors.TextSoft,
-                )
             }
         }
 
@@ -1109,9 +1187,9 @@ private fun StudioHomeView(
             Surface(
                 onClick = onOpenProject,
                 enabled = !studioState.busy,
-                shape = RoundedCornerShape(16.dp),
-                color = BasColors.SurfaceRaised,
-                border = BorderStroke(1.dp, BasColors.Line),
+                shape = RoundedCornerShape(BasRadius.Md),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.weight(1f),
             ) {
                 Row(
@@ -1119,12 +1197,12 @@ private fun StudioHomeView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = BasColors.Accent, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         stringResource(R.string.studio_open_project),
                         style = MaterialTheme.typography.labelLarge,
-                        color = BasColors.Text,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -1132,9 +1210,9 @@ private fun StudioHomeView(
                 Surface(
                     onClick = onPullFromPhone,
                     enabled = !studioState.busy,
-                    shape = RoundedCornerShape(16.dp),
-                    color = BasColors.SurfaceRaised,
-                    border = BorderStroke(1.dp, BasColors.Line),
+                    shape = RoundedCornerShape(BasRadius.Md),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(
@@ -1142,12 +1220,12 @@ private fun StudioHomeView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, tint = BasColors.Accent2, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             stringResource(R.string.action_pull_phone),
                             style = MaterialTheme.typography.labelLarge,
-                            color = BasColors.Text,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1161,14 +1239,14 @@ private fun StudioHomeView(
                 Text(
                     text = stringResource(R.string.studio_recent_projects),
                     style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Text,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 studioState.recentProjects.forEach { rec ->
                     Surface(
                         onClick = { onOpenRecent(rec) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = BasColors.SurfaceRaised,
-                        border = BorderStroke(1.dp, BasColors.Line),
+                        shape = RoundedCornerShape(BasRadius.Lg),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -1178,30 +1256,29 @@ private fun StudioHomeView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(BasColors.SurfaceSoft),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Rounded.Movie, contentDescription = null, tint = BasColors.Accent, modifier = Modifier.size(22.dp))
-                            }
+                            Icon(
+                                Icons.Rounded.Movie,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     rec.name,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BasColors.Text,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusPill(String.format(Locale.US, "%.1fs", rec.durationSec))
-                                    StatusPill("${rec.sourceCount}x", BasColors.Accent2)
-                                }
+                                MetaLine("${String.format(Locale.US, "%.1fs", rec.durationSec)} · ${rec.sourceCount}x")
                             }
-                            IconButton(onClick = { onDeleteRecent(rec.id) }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Muted, modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { pendingDeleteRecent = rec }) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.cd_delete),
+                                    tint = BasColors.Muted,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }
@@ -1223,6 +1300,7 @@ private fun ExportOutputSheetContent(
     onExportModule: () -> Unit,
 ) {
     val project = studioState.project
+    val focusManager = LocalFocusManager.current
     val presetPairs = remember(appState.deviceProbe?.resolution) {
         buildList<Pair<String, Pair<Int, Int>>> {
             add("720×1600" to (720 to 1600))
@@ -1245,18 +1323,21 @@ private fun ExportOutputSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 6.dp)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.studio_output_title), style = MaterialTheme.typography.titleLarge, color = BasColors.Text)
+        Text(stringResource(R.string.studio_output_title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
 
         OutlinedTextField(
             value = project.output.name,
             onValueChange = { v -> studioViewModel.updateOutput { it.copy(name = v) } },
             label = { Text(stringResource(R.string.studio_output_name)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -1299,7 +1380,7 @@ private fun ExportOutputSheetContent(
                     },
                     label = { Text(stringResource(R.string.resolution_width)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
@@ -1314,7 +1395,8 @@ private fun ExportOutputSheetContent(
                     },
                     label = { Text(stringResource(R.string.resolution_height)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -1356,14 +1438,7 @@ private fun ExportOutputSheetContent(
             )
         }
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            StatusPill("${project.output.width}×${project.output.height}")
-            StatusPill("${studioState.estimate.estimatedFrames} frames", BasColors.Accent2)
-            StatusPill("~${formatBytes(studioState.estimate.estimatedSizeBytes)}", BasColors.Success)
-        }
+        MetaLine("${project.output.width}×${project.output.height} · ${studioState.estimate.estimatedFrames} frames · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}")
 
         studioState.estimate.diagnostics.forEach { diag ->
             val color = when (diag.severity) {
@@ -1385,7 +1460,10 @@ private fun ExportOutputSheetContent(
                     onClick = { studioViewModel.buildAndDeliver(onApplyBuiltZip) },
                     enabled = canExport,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 ) {
                     Icon(Icons.Rounded.RocketLaunch, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -1395,7 +1473,10 @@ private fun ExportOutputSheetContent(
                     onClick = { studioViewModel.buildAndDeliver(onTestBuiltZip) },
                     enabled = canExport,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent2, contentColor = BasColors.BgDeep),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
                 ) {
                     Icon(Icons.Rounded.Science, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -1438,26 +1519,28 @@ private fun CompactMarkerChip(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(RoundedCornerShape(BasRadius.Sm))
             .background(color.copy(alpha = 0.12f))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(BasRadius.Sm))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = color,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = String.format(Locale.US, "%.2fs", timeSec),
             style = MaterialTheme.typography.labelSmall,
-            color = BasColors.Text,
-            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -1470,22 +1553,23 @@ private fun ToolDockItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val tint = if (selected) BasColors.Accent else BasColors.TextSoft
+    val tint = if (selected) MaterialTheme.colorScheme.primary else BasColors.TextSoft
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(BasRadius.Md))
             .background(if (selected) BasColors.Accent.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = tint,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             maxLines = 1,
         )
     }

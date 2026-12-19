@@ -294,7 +294,7 @@ private fun ModuleSetupBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(com.bootcreator.studio.ui.theme.BasRadius.Md),
         colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceSoft),
         border = BorderStroke(
             1.dp,

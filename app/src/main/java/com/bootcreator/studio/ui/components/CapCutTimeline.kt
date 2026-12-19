@@ -48,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.media.SimpleMarkers
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.BasRadius
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -93,32 +96,42 @@ fun CapCutTimeline(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { zoom = (zoom - 0.5f).coerceAtLeast(1.0f) },
-                    modifier = Modifier.width(28.dp).height(28.dp),
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = null, tint = BasColors.TextSoft)
+                    Icon(
+                        Icons.Rounded.Remove,
+                        contentDescription = stringResource(R.string.cd_zoom_out),
+                        tint = BasColors.TextSoft,
+                    )
                 }
                 TextButton(
                     onClick = { zoom = 1.0f },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 ) {
-                    Text(stringResource(R.string.timeline_fit), color = BasColors.TextSoft, fontSize = 11.sp)
+                    Text(stringResource(R.string.timeline_fit), color = BasColors.TextSoft, style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(
                     onClick = { zoom = (zoom + 0.5f).coerceAtMost(4.5f) },
-                    modifier = Modifier.width(28.dp).height(28.dp),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, tint = BasColors.TextSoft)
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_zoom_in),
+                        tint = BasColors.TextSoft,
+                    )
                 }
             }
         }
 
+        val scrubCd = stringResource(R.string.cd_timeline_scrub)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(82.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .height(84.dp)
+                .clip(RoundedCornerShape(BasRadius.Md))
                 .background(BasColors.BgDeep)
-                .border(1.dp, BasColors.Line, RoundedCornerShape(14.dp)),
+                .border(1.dp, BasColors.Line, RoundedCornerShape(BasRadius.Md))
+                .semantics {
+                    contentDescription = scrubCd
+                },
         ) {
             val density = LocalDensity.current
             val viewportWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)

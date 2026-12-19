@@ -69,4 +69,22 @@
     <string name="updater_check_now">检查更新</string>
     <string name="updater_up_to_date">已是最新版本。</string>
     <string name="lang_system">跟随系统</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_delete">删除</string>
+    <string name="confirm_restore_title">恢复默认开机动画？</string>
+    <string name="confirm_restore_desc">将移除自定义动画，重启后恢复出厂开机动画。</string>
+    <string name="confirm_delete_title">删除此项？</string>
+    <string name="confirm_delete_desc">确定删除“%1$s”吗？此操作无法撤销。</string>
+    <string name="confirm_clear_queue_title">清空开机队列？</string>
+    <string name="confirm_clear_queue_desc">确定移除队列中的所有动画吗？</string>
+    <string name="confirm_clear_activity_title">清除开机记录？</string>
+    <string name="confirm_clear_activity_desc">确定清除已记录的开机日志吗？</string>
+    <string name="device_logs_empty">暂无模块日志。</string>
+    <string name="part_type_pause">p · 暂停</string>
+    <string name="part_type_complete">c · 完整播放</string>
+    <string name="msg_applied_named">已应用：%1$s</string>
+    <string name="msg_added_playlist">已添加到播放列表。</string>
+    <string name="msg_paths_rescanned">路径已重新扫描。</string>
+    <string name="msg_restored_default">已恢复默认动画，重启生效。</string>
+    <string name="msg_cleanup_done">安全清理完成。</string>
 </resources>

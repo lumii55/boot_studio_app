@@ -1,6 +1,8 @@
 package com.bootcreator.studio.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bootcreator.studio.R
 
@@ -31,6 +34,20 @@ object BasColors {
     val Warning = Color(0xFFFFBD70)
     val Danger = Color(0xFFFF7389)
 }
+
+object BasRadius {
+    val Sm = 8.dp
+    val Md = 14.dp
+    val Lg = 20.dp
+    val Xl = 26.dp
+}
+
+private val BasShapes = Shapes(
+    small = RoundedCornerShape(BasRadius.Sm),
+    medium = RoundedCornerShape(BasRadius.Md),
+    large = RoundedCornerShape(BasRadius.Lg),
+    extraLarge = RoundedCornerShape(BasRadius.Xl),
+)
 
 @OptIn(ExperimentalTextApi::class)
 val FredokaFontFamily = FontFamily(
@@ -68,7 +85,12 @@ private val BasDarkColorScheme = darkColorScheme(
     onSurface = BasColors.Text,
     surfaceVariant = BasColors.SurfaceRaised,
     onSurfaceVariant = BasColors.TextSoft,
+    surfaceContainerLowest = BasColors.BgDeep,
+    surfaceContainerLow = BasColors.Surface,
+    surfaceContainer = BasColors.SurfaceRaised,
+    surfaceContainerHigh = BasColors.SurfaceSoft,
     outline = BasColors.Line,
+    outlineVariant = BasColors.Line,
     error = BasColors.Danger,
     onError = BasColors.BgDeep,
 )
@@ -121,6 +143,7 @@ fun BasTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = BasDarkColorScheme,
         typography = BasTypography,
+        shapes = BasShapes,
         content = content,
     )
 }

@@ -69,4 +69,22 @@
     <string name="updater_check_now">Vérifier les mises à jour</string>
     <string name="updater_up_to_date">Tout est à jour.</string>
     <string name="lang_system">Système</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="confirm_restore_title">Restaurer l\'animation d\'origine ?</string>
+    <string name="confirm_restore_desc">Cela supprime votre animation personnalisée et restaure celle d\'origine au redémarrage.</string>
+    <string name="confirm_delete_title">Supprimer l\'élément ?</string>
+    <string name="confirm_delete_desc">Supprimer « %1$s » ? Cette action est irréversible.</string>
+    <string name="confirm_clear_queue_title">Vider la file ?</string>
+    <string name="confirm_clear_queue_desc">Supprimer toutes les animations de la file ?</string>
+    <string name="confirm_clear_activity_title">Effacer l\'historique ?</string>
+    <string name="confirm_clear_activity_desc">Effacer les démarrages enregistrés ?</string>
+    <string name="device_logs_empty">Aucun journal du module pour le moment.</string>
+    <string name="part_type_pause">p · pause</string>
+    <string name="part_type_complete">c · complet</string>
+    <string name="msg_applied_named">Appliquée : %1$s</string>
+    <string name="msg_added_playlist">Ajoutée à la playlist.</string>
+    <string name="msg_paths_rescanned">Chemins rescannés.</string>
+    <string name="msg_restored_default">Animation d\'origine restaurée.</string>
+    <string name="msg_cleanup_done">Nettoyage terminé.</string>
 </resources>

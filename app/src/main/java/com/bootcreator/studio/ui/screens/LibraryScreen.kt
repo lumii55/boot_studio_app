@@ -14,14 +14,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
@@ -62,7 +66,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.R
@@ -71,9 +77,11 @@ import com.bootcreator.studio.core.data.PlaylistEntity
 import com.bootcreator.studio.core.data.PlaylistItemEntity
 import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.components.AnimationThumbnail
+import com.bootcreator.studio.ui.components.MetaLine
 import com.bootcreator.studio.ui.components.StatusPill
 import com.bootcreator.studio.ui.components.formatBytes
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.BasRadius
 import java.text.DateFormat
 import java.util.Date
 
@@ -119,7 +127,7 @@ fun LibraryScreen(
                 Text(
                     text = stringResource(R.string.library_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = BasColors.Text,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.library_subtitle),
@@ -131,8 +139,8 @@ fun LibraryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(BasColors.Surface)
+                    .clip(RoundedCornerShape(BasRadius.Md))
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -141,16 +149,17 @@ fun LibraryScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(RoundedCornerShape(BasRadius.Sm))
                             .background(if (selected) BasColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
-                            .clickable { selectedTab = idx }
+                            .clickable(role = Role.Tab) { selectedTab = idx }
                             .padding(vertical = 9.dp, horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) BasColors.Accent else BasColors.Muted,
+                            color = if (selected) MaterialTheme.colorScheme.primary else BasColors.Muted,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -160,52 +169,71 @@ fun LibraryScreen(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when (selectedTab) {
-                0 -> HistoryTabContent(
-                    state = state,
-                    onApply = onApplyHistory,
-                    onPreview = onPreviewHistory,
-                    onDelete = onDeleteHistory,
-                    onAddToPlaylist = onAddHistoryToPlaylist,
-                    onUseNextBoot = onUseNextBoot,
-                    onAddToQueue = onAddToQueue,
-                )
-                1 -> PlaylistsTabContent(
-                    state = state,
-                    onCreatePlaylist = onCreatePlaylist,
-                    onRenamePlaylist = onRenamePlaylist,
-                    onDuplicatePlaylist = onDuplicatePlaylist,
-                    onDeletePlaylist = onDeletePlaylist,
-                    onAddZipToPlaylist = onAddZipToPlaylist,
-                    onApplyItem = onApplyPlaylistItem,
-                    onPreviewItem = onPreviewPlaylistItem,
-                    onRemoveItem = onRemovePlaylistItem,
-                    onUseNextBoot = onUseNextBoot,
-                    onAddToQueue = onAddToQueue,
-                )
-                else -> AutomationTabContent(
-                    state = state,
-                    onSaveRotation = onSaveRotation,
-                    onClearOverride = onClearOverride,
-                    onRemoveQueueItem = onRemoveQueueItem,
-                    onClearQueue = onClearQueue,
-                    onRefreshActivity = onRefreshActivity,
-                    onClearActivity = onClearActivity,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+        when (selectedTab) {
+            0 -> HistoryTabContent(
+                state = state,
+                onApply = onApplyHistory,
+                onPreview = onPreviewHistory,
+                onDelete = onDeleteHistory,
+                onAddToPlaylist = onAddHistoryToPlaylist,
+                onUseNextBoot = onUseNextBoot,
+                onAddToQueue = onAddToQueue,
+            )
+            1 -> PlaylistsTabContent(
+                state = state,
+                onCreatePlaylist = onCreatePlaylist,
+                onRenamePlaylist = onRenamePlaylist,
+                onDuplicatePlaylist = onDuplicatePlaylist,
+                onDeletePlaylist = onDeletePlaylist,
+                onAddZipToPlaylist = onAddZipToPlaylist,
+                onApplyItem = onApplyPlaylistItem,
+                onPreviewItem = onPreviewPlaylistItem,
+                onRemoveItem = onRemovePlaylistItem,
+                onUseNextBoot = onUseNextBoot,
+                onAddToQueue = onAddToQueue,
+            )
+            else -> AutomationTabContent(
+                state = state,
+                onSaveRotation = onSaveRotation,
+                onClearOverride = onClearOverride,
+                onRemoveQueueItem = onRemoveQueueItem,
+                onClearQueue = onClearQueue,
+                onRefreshActivity = onRefreshActivity,
+                onClearActivity = onClearActivity,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConfirmDeleteDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(title, color = MaterialTheme.colorScheme.onSurface) },
+        text = { Text(message, color = BasColors.TextSoft) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.BgDeep),
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun HistoryTabContent(
     state: BasUiState,
@@ -217,12 +245,26 @@ private fun HistoryTabContent(
     onAddToQueue: (String, String) -> Unit,
 ) {
     var pendingPlaylistEntry by remember { mutableStateOf<HistoryEntryEntity?>(null) }
+    var pendingDeleteEntry by remember { mutableStateOf<HistoryEntryEntity?>(null) }
+
+    pendingDeleteEntry?.let { target ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.confirm_delete_title),
+            message = stringResource(R.string.confirm_delete_desc, target.name),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onDelete(target)
+                pendingDeleteEntry = null
+            },
+            onDismiss = { pendingDeleteEntry = null },
+        )
+    }
 
     pendingPlaylistEntry?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingPlaylistEntry = null },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.choose_playlist), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.choose_playlist), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 if (state.playlists.isEmpty()) {
                     Text(stringResource(R.string.no_playlists_yet), color = BasColors.Muted)
@@ -250,114 +292,125 @@ private fun HistoryTabContent(
         )
     }
 
-    Text(
-        text = stringResource(R.string.history_header, state.history.size),
-        style = MaterialTheme.typography.titleMedium,
-        color = BasColors.Text,
-    )
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "history_header") {
+            Text(
+                text = stringResource(R.string.history_header, state.history.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
 
-    if (state.history.isEmpty()) {
-        EmptyStateCard(
-            title = stringResource(R.string.history_empty_title),
-            description = stringResource(R.string.history_empty_desc),
-        )
-        return
-    }
-
-    state.history.forEach { entry ->
-        var menuOpen by remember { mutableStateOf(false) }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-            border = BorderStroke(1.dp, BasColors.Line),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AnimationThumbnail(thumbnailPath = entry.thumbnailPath, size = 60.dp)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        entry.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = BasColors.Text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        StatusPill("${entry.width}×${entry.height}")
-                        StatusPill("${entry.fps} FPS", BasColors.Accent2)
-                        StatusPill(formatBytes(entry.sizeBytes), BasColors.Success)
-                        if (entry.hasAudio) StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
-                    }
-                }
-                Button(
-                    onClick = { onApply(entry) },
-                    enabled = state.moduleReady && !state.busyAction,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+        if (state.history.isEmpty()) {
+            item(key = "history_empty") {
+                EmptyStateCard(
+                    title = stringResource(R.string.history_empty_title),
+                    description = stringResource(R.string.history_empty_desc),
+                )
+            }
+        } else {
+            items(state.history, key = { it.id }) { entry ->
+                var menuOpen by remember { mutableStateOf(false) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(BasRadius.Lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
-                    Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = BasColors.TextSoft)
-                    }
-                    DropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                        containerColor = BasColors.SurfaceSoft,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_test), color = BasColors.Text) },
-                            leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                        AnimationThumbnail(thumbnailPath = entry.thumbnailPath, size = 60.dp)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                entry.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            MetaLine("${entry.width}×${entry.height} · ${entry.fps} FPS · ${formatBytes(entry.sizeBytes)}")
+                            if (entry.hasAudio) {
+                                StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
+                            }
+                        }
+                        Button(
+                            onClick = { onApply(entry) },
                             enabled = state.moduleReady && !state.busyAction,
-                            onClick = {
-                                menuOpen = false
-                                onPreview(entry)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_add_playlist), color = BasColors.Text) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = BasColors.Accent) },
-                            onClick = {
-                                menuOpen = false
-                                pendingPlaylistEntry = entry
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_next_boot), color = BasColors.Text) },
-                            leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
-                            onClick = {
-                                menuOpen = false
-                                onUseNextBoot(entry.sha256, entry.name)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_add_queue), color = BasColors.Text) },
-                            leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
-                            onClick = {
-                                menuOpen = false
-                                onAddToQueue(entry.sha256, entry.name)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_discard), color = BasColors.Danger) },
-                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
-                            onClick = {
-                                menuOpen = false
-                                onDelete(entry)
-                            },
-                        )
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
+                        }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(
+                                    Icons.Rounded.MoreVert,
+                                    contentDescription = stringResource(R.string.cd_more_options),
+                                    tint = BasColors.TextSoft,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_test), color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                                    enabled = state.moduleReady && !state.busyAction,
+                                    onClick = {
+                                        menuOpen = false
+                                        onPreview(entry)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_add_playlist), color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = BasColors.Accent) },
+                                    onClick = {
+                                        menuOpen = false
+                                        pendingPlaylistEntry = entry
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_next_boot), color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onUseNextBoot(entry.sha256, entry.name)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_add_queue), color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onAddToQueue(entry.sha256, entry.name)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_delete), color = BasColors.Danger) },
+                                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
+                                    onClick = {
+                                        menuOpen = false
+                                        pendingDeleteEntry = entry
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -383,6 +436,8 @@ private fun PlaylistsTabContent(
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var renamingPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var deletingPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var deletingItem by remember { mutableStateOf<PlaylistItemEntity?>(null) }
     var textInput by remember { mutableStateOf("") }
 
     LaunchedEffect(state.playlists) {
@@ -396,17 +451,53 @@ private fun PlaylistsTabContent(
         if (uri != null && plId != null) onAddZipToPlaylist(plId, uri)
     }
 
+    deletingPlaylist?.let { target ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.confirm_delete_title),
+            message = stringResource(R.string.confirm_delete_desc, target.name),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onDeletePlaylist(target.id)
+                deletingPlaylist = null
+            },
+            onDismiss = { deletingPlaylist = null },
+        )
+    }
+
+    deletingItem?.let { target ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.confirm_delete_title),
+            message = stringResource(R.string.confirm_delete_desc, target.name),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onRemoveItem(target.id)
+                deletingItem = null
+            },
+            onDismiss = { deletingItem = null },
+        )
+    }
+
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.playlist_new), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.playlist_new), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = textInput,
                     onValueChange = { textInput = it },
                     label = { Text(stringResource(R.string.playlist_name_hint)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (textInput.isNotBlank()) {
+                                onCreatePlaylist(textInput)
+                                textInput = ""
+                                showCreateDialog = false
+                            }
+                        }
+                    ),
                 )
             },
             confirmButton = {
@@ -423,7 +514,7 @@ private fun PlaylistsTabContent(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
-                    Text(stringResource(R.string.action_close))
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -432,14 +523,23 @@ private fun PlaylistsTabContent(
     renamingPlaylist?.let { target ->
         AlertDialog(
             onDismissRequest = { renamingPlaylist = null },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.playlist_rename), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.playlist_rename), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = textInput,
                     onValueChange = { textInput = it },
                     label = { Text(stringResource(R.string.playlist_name_hint)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (textInput.isNotBlank()) {
+                                onRenamePlaylist(target.id, textInput)
+                                renamingPlaylist = null
+                            }
+                        }
+                    ),
                 )
             },
             confirmButton = {
@@ -455,196 +555,217 @@ private fun PlaylistsTabContent(
             },
             dismissButton = {
                 TextButton(onClick = { renamingPlaylist = null }) {
-                    Text(stringResource(R.string.action_close))
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    val activePlaylist = state.playlists.firstOrNull { it.id == selectedPlaylistId }
+    val items = if (activePlaylist != null) state.playlistItems.filter { it.playlistId == activePlaylist.id } else emptyList()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.lib_tab_playlists), style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
-        Button(
-            onClick = {
-                textInput = ""
-                showCreateDialog = true
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.playlist_new))
-        }
-    }
-
-    if (state.playlists.isEmpty()) {
-        EmptyStateCard(
-            title = stringResource(R.string.no_playlists_yet),
-            description = stringResource(R.string.playlists_empty_desc),
-        )
-        return
-    }
-
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        state.playlists.forEach { pl ->
-            FilterChip(
-                selected = pl.id == selectedPlaylistId,
-                onClick = { selectedPlaylistId = pl.id },
-                label = { Text(pl.name) },
-            )
-        }
-    }
-
-    val activePlaylist = state.playlists.firstOrNull { it.id == selectedPlaylistId } ?: return
-    val items = state.playlistItems.filter { it.playlistId == activePlaylist.id }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        item(key = "pl_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(activePlaylist.name, style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
-                    Text(
-                        stringResource(R.string.playlist_item_count, items.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = BasColors.Muted,
-                    )
+                Text(stringResource(R.string.lib_tab_playlists), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Button(
+                    onClick = {
+                        textInput = ""
+                        showCreateDialog = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.playlist_new))
                 }
-                Row {
-                    IconButton(onClick = {
-                        textInput = activePlaylist.name
-                        renamingPlaylist = activePlaylist
-                    }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = BasColors.TextSoft)
-                    }
-                    IconButton(onClick = { onDuplicatePlaylist(activePlaylist.id, "${activePlaylist.name} (2)") }) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = BasColors.TextSoft)
-                    }
-                    IconButton(onClick = { onDeletePlaylist(activePlaylist.id) }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
-                    }
-                }
-            }
-            OutlinedButton(
-                onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
-                enabled = !state.busyAction,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.playlist_add_zip))
             }
         }
-    }
 
-    if (items.isEmpty()) {
-        EmptyStateCard(
-            title = stringResource(R.string.playlist_items_empty_title),
-            description = stringResource(R.string.playlist_items_empty_desc),
-        )
-    } else {
-        items.forEach { item ->
-            var itemMenuOpen by remember { mutableStateOf(false) }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-                border = BorderStroke(1.dp, BasColors.Line),
+        if (state.playlists.isEmpty()) {
+            item(key = "pl_empty") {
+                EmptyStateCard(
+                    title = stringResource(R.string.no_playlists_yet),
+                    description = stringResource(R.string.playlists_empty_desc),
+                )
+            }
+            return@LazyColumn
+        }
+
+        item(key = "pl_chips") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                state.playlists.forEach { pl ->
+                    FilterChip(
+                        selected = pl.id == selectedPlaylistId,
+                        onClick = { selectedPlaylistId = pl.id },
+                        label = { Text(pl.name) },
+                    )
+                }
+            }
+        }
+
+        if (activePlaylist != null) {
+            item(key = "pl_active_card") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(BasRadius.Lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
-                    AnimationThumbnail(thumbnailPath = item.thumbnailPath, size = 56.dp)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            item.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = BasColors.Text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            StatusPill("${item.width}×${item.height}")
-                            StatusPill("${item.fps} FPS", BasColors.Accent2)
-                            StatusPill(formatBytes(item.sizeBytes), BasColors.Success)
-                        }
-                    }
-                    Button(
-                        onClick = { onApplyItem(item) },
-                        enabled = state.moduleReady && !state.busyAction,
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        modifier = Modifier.height(34.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Box {
-                        IconButton(onClick = { itemMenuOpen = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = BasColors.TextSoft)
-                        }
-                        DropdownMenu(
-                            expanded = itemMenuOpen,
-                            onDismissRequest = { itemMenuOpen = false },
-                            containerColor = BasColors.SurfaceSoft,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_test), color = BasColors.Text) },
-                                leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(activePlaylist.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    stringResource(R.string.playlist_item_count, items.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BasColors.Muted,
+                                )
+                            }
+                            Row {
+                                IconButton(onClick = {
+                                    textInput = activePlaylist.name
+                                    renamingPlaylist = activePlaylist
+                                }) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_rename), tint = BasColors.TextSoft)
+                                }
+                                IconButton(onClick = { onDuplicatePlaylist(activePlaylist.id, "${activePlaylist.name} (2)") }) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.cd_duplicate), tint = BasColors.TextSoft)
+                                }
+                                IconButton(onClick = { deletingPlaylist = activePlaylist }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            enabled = !state.busyAction,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.playlist_add_zip))
+                        }
+                    }
+                }
+            }
+
+            if (items.isEmpty()) {
+                item(key = "pl_items_empty") {
+                    EmptyStateCard(
+                        title = stringResource(R.string.playlist_items_empty_title),
+                        description = stringResource(R.string.playlist_items_empty_desc),
+                    )
+                }
+            } else {
+                items(items, key = { it.id }) { item ->
+                    var itemMenuOpen by remember { mutableStateOf(false) }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(BasRadius.Lg),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AnimationThumbnail(thumbnailPath = item.thumbnailPath, size = 56.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    item.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                MetaLine("${item.width}×${item.height} · ${item.fps} FPS · ${formatBytes(item.sizeBytes)}")
+                            }
+                            Button(
+                                onClick = { onApplyItem(item) },
                                 enabled = state.moduleReady && !state.busyAction,
-                                onClick = {
-                                    itemMenuOpen = false
-                                    onPreviewItem(item)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_next_boot), color = BasColors.Text) },
-                                leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
-                                onClick = {
-                                    itemMenuOpen = false
-                                    onUseNextBoot(item.objectSha256, item.name)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_add_queue), color = BasColors.Text) },
-                                leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
-                                onClick = {
-                                    itemMenuOpen = false
-                                    onAddToQueue(item.objectSha256, item.name)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_discard), color = BasColors.Danger) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
-                                onClick = {
-                                    itemMenuOpen = false
-                                    onRemoveItem(item.id)
-                                },
-                            )
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 40.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
+                            }
+                            Box {
+                                IconButton(onClick = { itemMenuOpen = true }) {
+                                    Icon(
+                                        Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.cd_more_options),
+                                        tint = BasColors.TextSoft,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = itemMenuOpen,
+                                    onDismissRequest = { itemMenuOpen = false },
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_test), color = MaterialTheme.colorScheme.onSurface) },
+                                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                                        enabled = state.moduleReady && !state.busyAction,
+                                        onClick = {
+                                            itemMenuOpen = false
+                                            onPreviewItem(item)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_next_boot), color = MaterialTheme.colorScheme.onSurface) },
+                                        leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
+                                        onClick = {
+                                            itemMenuOpen = false
+                                            onUseNextBoot(item.objectSha256, item.name)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_add_queue), color = MaterialTheme.colorScheme.onSurface) },
+                                        leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
+                                        onClick = {
+                                            itemMenuOpen = false
+                                            onAddToQueue(item.objectSha256, item.name)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_delete), color = BasColors.Danger) },
+                                        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
+                                        onClick = {
+                                            itemMenuOpen = false
+                                            deletingItem = item
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -669,183 +790,233 @@ private fun AutomationTabContent(
     var paused by remember(cfg) { mutableStateOf(cfg.paused) }
     var playlistId by remember(cfg) { mutableStateOf(cfg.playlistId) }
     var mode by remember(cfg) { mutableStateOf(cfg.mode) }
+    var showClearQueueConfirm by remember { mutableStateOf(false) }
+    var showClearActivityConfirm by remember { mutableStateOf(false) }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.rotation_title), style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
-            Text(stringResource(R.string.rotation_desc), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.rotation_enable), color = BasColors.Text)
-                Switch(checked = enabled, onCheckedChange = { enabled = it })
-            }
-
-            if (enabled) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.rotation_pause), color = BasColors.TextSoft)
-                    Switch(checked = paused, onCheckedChange = { paused = it })
-                }
-
-                Text(stringResource(R.string.choose_playlist), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
-                if (state.playlists.isEmpty()) {
-                    Text(stringResource(R.string.no_playlists_yet), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.playlists.forEach { pl ->
-                            FilterChip(
-                                selected = playlistId == pl.id,
-                                onClick = { playlistId = pl.id },
-                                label = { Text(pl.name) },
-                            )
-                        }
-                    }
-                }
-
-                Text(stringResource(R.string.rotation_mode), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "sequential" to stringResource(R.string.mode_sequential),
-                        "random" to stringResource(R.string.mode_random),
-                        "shuffle" to stringResource(R.string.mode_shuffle),
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = mode == key,
-                            onClick = { mode = key },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-            }
-
-            Button(
-                onClick = { onSaveRotation(enabled, paused, playlistId, mode) },
-                enabled = !state.busyAction,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
-            ) {
-                Icon(Icons.Rounded.Save, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.rotation_save_sync))
-            }
-        }
+    if (showClearQueueConfirm) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.confirm_clear_queue_title),
+            message = stringResource(R.string.confirm_clear_queue_desc),
+            confirmLabel = stringResource(R.string.action_clear),
+            onConfirm = {
+                showClearQueueConfirm = false
+                onClearQueue()
+            },
+            onDismiss = { showClearQueueConfirm = false },
+        )
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
+    if (showClearActivityConfirm) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.confirm_clear_activity_title),
+            message = stringResource(R.string.confirm_clear_activity_desc),
+            confirmLabel = stringResource(R.string.action_clear),
+            onConfirm = {
+                showClearActivityConfirm = false
+                onClearActivity()
+            },
+            onDismiss = { showClearActivityConfirm = false },
+        )
+    }
+
+    val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        item(key = "rotation_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(BasRadius.Lg),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(stringResource(R.string.rotation_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.rotation_desc), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.rotation_enable), color = MaterialTheme.colorScheme.onSurface)
+                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    }
+
+                    if (enabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.rotation_pause), color = BasColors.TextSoft)
+                            Switch(checked = paused, onCheckedChange = { paused = it })
+                        }
+
+                        Text(stringResource(R.string.choose_playlist), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
+                        if (state.playlists.isEmpty()) {
+                            Text(stringResource(R.string.no_playlists_yet), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                state.playlists.forEach { pl ->
+                                    FilterChip(
+                                        selected = playlistId == pl.id,
+                                        onClick = { playlistId = pl.id },
+                                        label = { Text(pl.name) },
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(stringResource(R.string.rotation_mode), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "sequential" to stringResource(R.string.mode_sequential),
+                                "random" to stringResource(R.string.mode_random),
+                                "shuffle" to stringResource(R.string.mode_shuffle),
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = mode == key,
+                                    onClick = { mode = key },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = { onSaveRotation(enabled, paused, playlistId, mode) },
+                        enabled = !state.busyAction,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Save, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.rotation_save_sync))
+                    }
+                }
+            }
+        }
+
+        item(key = "queue_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.queue_title, state.bootQueue.size), style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.queue_title, state.bootQueue.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.queue_priority_note), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+                }
                 if (state.bootQueue.isNotEmpty()) {
-                    TextButton(onClick = onClearQueue) {
+                    TextButton(onClick = { showClearQueueConfirm = true }) {
                         Text(stringResource(R.string.action_clear), color = BasColors.Danger)
                     }
                 }
             }
-            Text(stringResource(R.string.queue_priority_note), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
+        }
 
-            if (!cfg.overrideObjectSha256.isNullOrBlank()) {
-                Row(
+        if (!cfg.overrideObjectSha256.isNullOrBlank()) {
+            item(key = "override_row") {
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    shape = RoundedCornerShape(BasRadius.Md),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, BasColors.Warning.copy(alpha = 0.4f)),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        StatusPill(stringResource(R.string.override_badge), BasColors.Warning)
-                        Text(cfg.overrideName ?: "Override", color = BasColors.Text, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    IconButton(onClick = onClearOverride) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            StatusPill(stringResource(R.string.override_badge), BasColors.Warning)
+                            Text(cfg.overrideName ?: "Override", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        IconButton(onClick = onClearOverride) {
+                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
+                        }
                     }
                 }
             }
+        }
 
-            if (state.bootQueue.isEmpty()) {
+        if (state.bootQueue.isEmpty()) {
+            item(key = "queue_empty") {
                 Text(stringResource(R.string.queue_empty), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
-            } else {
-                state.bootQueue.forEachIndexed { idx, q ->
+            }
+        } else {
+            itemsIndexed(state.bootQueue, key = { _, q -> q.id }) { idx, q ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(BasRadius.Md),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${idx + 1}. ${q.name}", color = BasColors.TextSoft, modifier = Modifier.weight(1f))
                         IconButton(onClick = { onRemoveQueueItem(q.id) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
                         }
                     }
                 }
             }
         }
-    }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        item(key = "activity_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.activity_title), style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
+                Text(stringResource(R.string.activity_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row {
                     IconButton(onClick = onRefreshActivity) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = BasColors.Accent)
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh), tint = MaterialTheme.colorScheme.primary)
                     }
                     if (state.bootActivity.isNotEmpty()) {
-                        IconButton(onClick = onClearActivity) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                        IconButton(onClick = { showClearActivityConfirm = true }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
                         }
                     }
                 }
             }
-            if (state.bootActivity.isEmpty()) {
+        }
+
+        if (state.bootActivity.isEmpty()) {
+            item(key = "activity_empty") {
                 Text(stringResource(R.string.activity_empty), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
-            } else {
-                val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-                state.bootActivity.take(20).forEach { rec ->
+            }
+        } else {
+            itemsIndexed(state.bootActivity.take(20), key = { idx, rec -> "${rec.timestampMs}_${rec.objectSha256}_$idx" }) { _, rec ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(BasRadius.Md),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(rec.name.ifBlank { rec.objectSha256.take(8) }, color = BasColors.Text, style = MaterialTheme.typography.bodyMedium)
+                            Text(rec.name.ifBlank { rec.objectSha256.take(8) }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                             val timeStr = if (rec.timestampMs > 0L) fmt.format(Date(rec.timestampMs)) else ""
-                            Text("${rec.source} · $timeStr", color = BasColors.Muted, style = MaterialTheme.typography.bodySmall)
+                            MetaLine("${rec.source} · $timeStr")
                         }
                         StatusPill(
                             text = rec.status,
@@ -862,15 +1033,15 @@ private fun AutomationTabContent(
 private fun EmptyStateCard(title: String, description: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
+        shape = RoundedCornerShape(BasRadius.Lg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = BasColors.Text)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(description, style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
         }
     }

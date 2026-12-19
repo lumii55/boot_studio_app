@@ -72,9 +72,11 @@ import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.components.AnimationThumbnail
+import com.bootcreator.studio.ui.components.MetaLine
 import com.bootcreator.studio.ui.components.StatusPill
 import com.bootcreator.studio.ui.components.formatBytes
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.BasRadius
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -103,6 +105,7 @@ fun DeviceScreen(
     var pullPreferStock by remember { mutableStateOf(true) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showLogsExpanded by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
 
     val applyZipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onInstallZip(uri)
@@ -116,11 +119,36 @@ fun DeviceScreen(
         if (uri != null) onPullAnimation(uri, pullPreferStock)
     }
 
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.confirm_restore_title), color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.confirm_restore_desc), color = BasColors.TextSoft) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        onRestoreDefault()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Warning, contentColor = BasColors.BgDeep),
+                ) {
+                    Text(stringResource(R.string.action_restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (showPullChoice) {
         AlertDialog(
             onDismissRequest = { showPullChoice = false },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.pull_dialog_title), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.pull_dialog_title), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.pull_dialog_desc), color = BasColors.TextSoft)
@@ -130,7 +158,10 @@ fun DeviceScreen(
                             onPullToStudio(true)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                     ) {
                         Text(stringResource(R.string.pull_stock_editor))
                     }
@@ -176,8 +207,8 @@ fun DeviceScreen(
     if (showPlaylistPicker) {
         AlertDialog(
             onDismissRequest = { showPlaylistPicker = false },
-            containerColor = BasColors.SurfaceRaised,
-            title = { Text(stringResource(R.string.choose_playlist), color = BasColors.Text) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.choose_playlist), color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 if (state.playlists.isEmpty()) {
                     Text(stringResource(R.string.no_playlists_yet), color = BasColors.Muted)
@@ -221,7 +252,7 @@ fun DeviceScreen(
                 Text(
                     text = stringResource(R.string.device_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = BasColors.Text,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.device_subtitle),
@@ -253,7 +284,7 @@ fun DeviceScreen(
                 Text(
                     text = stringResource(R.string.device_quick_actions),
                     style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Text,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -294,7 +325,7 @@ fun DeviceScreen(
                         tint = BasColors.Warning,
                         enabled = !state.busyAction,
                         modifier = Modifier.weight(1f),
-                        onClick = onRestoreDefault,
+                        onClick = { showRestoreConfirm = true },
                     )
                 }
             }
@@ -303,8 +334,8 @@ fun DeviceScreen(
             if (staged != null || state.previewActive) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+                    shape = RoundedCornerShape(BasRadius.Lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     border = BorderStroke(1.dp, BasColors.Accent2.copy(alpha = 0.45f)),
                 ) {
                     Column(
@@ -319,7 +350,7 @@ fun DeviceScreen(
                             Text(
                                 text = stringResource(R.string.test_lab_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = BasColors.Text,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
 
@@ -337,20 +368,13 @@ fun DeviceScreen(
                                     Text(
                                         staged.name,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = BasColors.Text,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        StatusPill("${staged.inspection.width}×${staged.inspection.height}")
-                                        StatusPill("${staged.inspection.fps} FPS", BasColors.Accent2)
-                                        StatusPill(formatBytes(staged.inspection.sizeBytes), BasColors.Success)
-                                        if (staged.inspection.hasAudio) {
-                                            StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
-                                        }
+                                    MetaLine("${staged.inspection.width}×${staged.inspection.height} · ${staged.inspection.fps} FPS · ${formatBytes(staged.inspection.sizeBytes)}")
+                                    if (staged.inspection.hasAudio) {
+                                        StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
                                     }
                                 }
                             }
@@ -379,8 +403,8 @@ fun DeviceScreen(
                                         enabled = !state.busyAction,
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = BasColors.Accent2,
-                                            contentColor = BasColors.BgDeep,
+                                            containerColor = MaterialTheme.colorScheme.secondary,
+                                            contentColor = MaterialTheme.colorScheme.onSecondary,
                                         ),
                                     ) {
                                         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -393,8 +417,8 @@ fun DeviceScreen(
                                     enabled = !state.busyAction,
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = BasColors.Accent,
-                                        contentColor = BasColors.BgDeep,
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
                                     ),
                                 ) {
                                     Text(stringResource(R.string.action_apply))
@@ -444,29 +468,34 @@ fun DeviceScreen(
                 Text(
                     text = stringResource(R.string.device_more_options),
                     style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Text,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 val compatEnabled = state.deviceProbe?.compatBindMode == true
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-                    border = BorderStroke(1.dp, BasColors.Line),
+                    shape = RoundedCornerShape(BasRadius.Lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TintedIconBadge(Icons.Rounded.Tune, if (compatEnabled) BasColors.Accent else BasColors.Accent2)
+                            Icon(
+                                Icons.Rounded.Tune,
+                                contentDescription = null,
+                                tint = if (compatEnabled) MaterialTheme.colorScheme.primary else BasColors.TextSoft,
+                                modifier = Modifier.size(22.dp),
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = stringResource(R.string.compat_mode_title),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BasColors.Text,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = stringResource(R.string.compat_mode_desc),
@@ -481,22 +510,27 @@ fun DeviceScreen(
                             )
                         }
 
-                        HorizontalDivider(color = BasColors.Line, modifier = Modifier.padding(horizontal = 16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 16.dp))
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = !state.busyAction, onClick = onRescanPaths)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TintedIconBadge(Icons.Rounded.Refresh, BasColors.Success)
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = BasColors.TextSoft,
+                                modifier = Modifier.size(22.dp),
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = stringResource(R.string.action_rescan),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BasColors.Text,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = stringResource(R.string.device_rescan_desc),
@@ -507,7 +541,7 @@ fun DeviceScreen(
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = BasColors.Muted)
                         }
 
-                        HorizontalDivider(color = BasColors.Line, modifier = Modifier.padding(horizontal = 16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 16.dp))
 
                         Row(
                             modifier = Modifier
@@ -517,15 +551,20 @@ fun DeviceScreen(
                                     if (showLogsExpanded) onRefreshLogs()
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TintedIconBadge(Icons.Rounded.Terminal, BasColors.TextSoft)
+                            Icon(
+                                Icons.Rounded.Terminal,
+                                contentDescription = null,
+                                tint = BasColors.TextSoft,
+                                modifier = Modifier.size(22.dp),
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = stringResource(R.string.action_view_logs),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BasColors.Text,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = stringResource(R.string.device_logs_desc),
@@ -536,19 +575,19 @@ fun DeviceScreen(
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = BasColors.Muted)
                         }
 
-                        if (showLogsExpanded && state.moduleLogs.isNotBlank()) {
+                        if (showLogsExpanded) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(BasColors.BgDeep)
+                                    .clip(RoundedCornerShape(BasRadius.Md))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                     .padding(12.dp),
                             ) {
                                 Text(
-                                    text = state.moduleLogs,
+                                    text = state.moduleLogs.ifBlank { stringResource(R.string.device_logs_empty) },
                                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = BasColors.TextSoft,
+                                    color = if (state.moduleLogs.isBlank()) BasColors.Muted else BasColors.TextSoft,
                                 )
                             }
                         }
@@ -571,9 +610,9 @@ private fun QuickActionTile(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(20.dp),
-        color = BasColors.SurfaceRaised,
-        border = BorderStroke(1.dp, BasColors.Line),
+        shape = RoundedCornerShape(BasRadius.Lg),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier,
     ) {
         Column(
@@ -582,31 +621,23 @@ private fun QuickActionTile(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TintedIconBadge(icon, tint)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = BasColors.Text,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun TintedIconBadge(
-    icon: ImageVector,
-    tint: Color,
-) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -630,8 +661,8 @@ private fun ModuleStatusCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+        shape = RoundedCornerShape(BasRadius.Lg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
     ) {
         Column(
@@ -642,33 +673,25 @@ private fun ModuleStatusCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(accentColor.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.checkingRoot || state.busyAction) {
-                        CircularProgressIndicator(
-                            color = BasColors.Accent,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.height(20.dp).width(20.dp),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = when {
-                                !status.rootGranted -> Icons.Rounded.Security
-                                status.pendingReboot -> Icons.Rounded.RestartAlt
-                                isUpdateAvailable -> Icons.Rounded.Download
-                                state.needsModuleSetup -> Icons.Rounded.Warning
-                                else -> Icons.Rounded.CheckCircle
-                            },
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                if (state.checkingRoot || state.busyAction) {
+                    CircularProgressIndicator(
+                        color = BasColors.Accent,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.height(22.dp).width(22.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = when {
+                            !status.rootGranted -> Icons.Rounded.Security
+                            status.pendingReboot -> Icons.Rounded.RestartAlt
+                            isUpdateAvailable -> Icons.Rounded.Download
+                            state.needsModuleSetup -> Icons.Rounded.Warning
+                            else -> Icons.Rounded.CheckCircle
+                        },
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -682,7 +705,7 @@ private fun ModuleStatusCard(
                             else -> stringResource(R.string.module_ready_title)
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        color = BasColors.Text,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = when {
@@ -720,8 +743,8 @@ private fun ModuleStatusCard(
                         enabled = !state.busyAction,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BasColors.Accent,
-                            contentColor = BasColors.BgDeep,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Icon(Icons.Rounded.Security, contentDescription = null)
@@ -735,8 +758,8 @@ private fun ModuleStatusCard(
                         enabled = !state.busyAction,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BasColors.Accent2,
-                            contentColor = BasColors.BgDeep,
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null)
@@ -750,8 +773,8 @@ private fun ModuleStatusCard(
                         enabled = !state.busyAction,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BasColors.Accent,
-                            contentColor = BasColors.BgDeep,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null)

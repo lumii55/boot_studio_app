@@ -69,4 +69,22 @@
     <string name="updater_check_now">Cerca aggiornamenti</string>
     <string name="updater_up_to_date">Tutto è aggiornato.</string>
     <string name="lang_system">Sistema</string>
+    <string name="action_cancel">Annulla</string>
+    <string name="action_delete">Elimina</string>
+    <string name="confirm_restore_title">Ripristinare l\'animazione originale?</string>
+    <string name="confirm_restore_desc">Rimuove l\'animazione personalizzata e ripristina quella originale al riavvio.</string>
+    <string name="confirm_delete_title">Eliminare elemento?</string>
+    <string name="confirm_delete_desc">Rimuovere "%1$s"? Questa azione non può essere annullata.</string>
+    <string name="confirm_clear_queue_title">Svuotare la coda?</string>
+    <string name="confirm_clear_queue_desc">Rimuovere tutte le animazioni dalla coda?</string>
+    <string name="confirm_clear_activity_title">Cancellare la cronologia?</string>
+    <string name="confirm_clear_activity_desc">Cancellare i registri di avvio salvati?</string>
+    <string name="device_logs_empty">Nessun log del modulo ancora.</string>
+    <string name="part_type_pause">p · pausa</string>
+    <string name="part_type_complete">c · completa</string>
+    <string name="msg_applied_named">Applicata: %1$s</string>
+    <string name="msg_added_playlist">Aggiunta alla playlist.</string>
+    <string name="msg_paths_rescanned">Percorsi riscansionati.</string>
+    <string name="msg_restored_default">Animazione originale ripristinata.</string>
+    <string name="msg_cleanup_done">Pulizia completata.</string>
 </resources>

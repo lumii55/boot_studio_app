@@ -69,4 +69,22 @@
     <string name="updater_check_now">アップデートを確認</string>
     <string name="updater_up_to_date">最新バージョンです。</string>
     <string name="lang_system">システム</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_delete">削除</string>
+    <string name="confirm_restore_title">元のアニメーションに戻しますか？</string>
+    <string name="confirm_restore_desc">カスタムアニメーションを削除し、再起動後に純正アニメーションへ戻します。</string>
+    <string name="confirm_delete_title">項目を削除しますか？</string>
+    <string name="confirm_delete_desc">「%1$s」を削除しますか？元に戻せません。</string>
+    <string name="confirm_clear_queue_title">キューを空にしますか？</string>
+    <string name="confirm_clear_queue_desc">キュー内のアニメーションをすべて削除しますか？</string>
+    <string name="confirm_clear_activity_title">起動履歴を消去しますか？</string>
+    <string name="confirm_clear_activity_desc">記録された起動ログを削除しますか？</string>
+    <string name="device_logs_empty">モジュールログはまだありません。</string>
+    <string name="part_type_pause">p · 一時停止</string>
+    <string name="part_type_complete">c · 完了まで</string>
+    <string name="msg_applied_named">適用しました: %1$s</string>
+    <string name="msg_added_playlist">プレイリストに追加しました。</string>
+    <string name="msg_paths_rescanned">パスを再スキャンしました。</string>
+    <string name="msg_restored_default">元のアニメーションに戻しました。</string>
+    <string name="msg_cleanup_done">クリーンアップが完了しました。</string>
 </resources>

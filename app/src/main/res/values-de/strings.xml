@@ -69,4 +69,22 @@
     <string name="updater_check_now">Nach Updates suchen</string>
     <string name="updater_up_to_date">Alles ist aktuell.</string>
     <string name="lang_system">System</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="confirm_restore_title">Original-Animation wiederherstellen?</string>
+    <string name="confirm_restore_desc">Entfernt die eigene Animation, sodass nach dem Neustart wieder das Original läuft.</string>
+    <string name="confirm_delete_title">Eintrag löschen?</string>
+    <string name="confirm_delete_desc">„%1$s“ entfernen? Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="confirm_clear_queue_title">Warteschlange leeren?</string>
+    <string name="confirm_clear_queue_desc">Alle Animationen aus der Warteschlange entfernen?</string>
+    <string name="confirm_clear_activity_title">Boot-Verlauf löschen?</string>
+    <string name="confirm_clear_activity_desc">Alle aufgezeichneten Starts entfernen?</string>
+    <string name="device_logs_empty">Noch keine Modul-Logs vorhanden.</string>
+    <string name="part_type_pause">p · Pause</string>
+    <string name="part_type_complete">c · komplett</string>
+    <string name="msg_applied_named">Angewendet: %1$s</string>
+    <string name="msg_added_playlist">Zur Playlist hinzugefügt.</string>
+    <string name="msg_paths_rescanned">Pfade neu gescannt.</string>
+    <string name="msg_restored_default">Original wiederhergestellt.</string>
+    <string name="msg_cleanup_done">Bereinigung abgeschlossen.</string>
 </resources>

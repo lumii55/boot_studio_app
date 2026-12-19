@@ -181,8 +181,11 @@ fun StudioPreviewStage(
             )
         }
 
-            val activeLayers = layers.filter {
-                it.visible && playheadSec >= it.startSec - 0.01f && playheadSec <= it.endSec + 0.01f
+            val quantizedTick = (playheadSec * 30f).roundToInt()
+            val activeLayers = remember(layers, quantizedTick) {
+                layers.filter {
+                    it.visible && playheadSec >= it.startSec - 0.01f && playheadSec <= it.endSec + 0.01f
+                }
             }
             activeLayers.forEach { layer ->
                 PreviewLayerOverlay(

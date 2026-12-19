@@ -1,9 +1,7 @@
 package com.bootcreator.studio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -59,6 +55,7 @@ import com.bootcreator.studio.ui.UpdateUiState
 import com.bootcreator.studio.ui.components.StatusPill
 import com.bootcreator.studio.ui.components.formatKilobytes
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.BasRadius
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -103,9 +100,9 @@ fun SettingsScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-            border = BorderStroke(1.dp, BasColors.Line),
+            shape = RoundedCornerShape(BasRadius.Lg),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -119,7 +116,7 @@ fun SettingsScreen(
                     onCheckedChange = onAutoCheckChanged,
                 )
                 if (state.moduleStatus.rootGranted) {
-                    HorizontalDivider(color = BasColors.Line)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     SettingToggleRow(
                         title = stringResource(R.string.settings_root_install_title),
                         subtitle = stringResource(R.string.settings_root_install_desc),
@@ -127,7 +124,7 @@ fun SettingsScreen(
                         onCheckedChange = onRootApkInstallChanged,
                     )
                 }
-                HorizontalDivider(color = BasColors.Line)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 SectionHeaderRow(Icons.Rounded.Language, stringResource(R.string.settings_language_title), BasColors.Accent)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -155,9 +152,9 @@ fun SettingsScreen(
         if (probe != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-                border = BorderStroke(1.dp, BasColors.Line),
+                shape = RoundedCornerShape(BasRadius.Lg),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -170,7 +167,11 @@ fun SettingsScreen(
                     ) {
                         SectionHeaderRow(Icons.Rounded.PhoneAndroid, stringResource(R.string.probe_title), BasColors.Accent)
                         IconButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = BasColors.Accent)
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.cd_refresh),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
 
@@ -234,7 +235,7 @@ fun SettingsScreen(
                     }
 
                     if (probe.targets.isNotEmpty()) {
-                        HorizontalDivider(color = BasColors.Line)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         Text(
                             text = stringResource(R.string.probe_targets_title),
                             style = MaterialTheme.typography.labelLarge,
@@ -242,7 +243,7 @@ fun SettingsScreen(
                         )
                         probe.targets.forEach { t ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(t.path, style = MaterialTheme.typography.bodySmall, color = BasColors.Text)
+                                Text(t.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (t.globalPresent) StatusPill("System", BasColors.Success)
                                     if (t.moduleOverlay) StatusPill("Overlay", BasColors.Accent)
@@ -252,7 +253,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    HorizontalDivider(color = BasColors.Line)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     SectionHeaderRow(Icons.Rounded.HealthAndSafety, stringResource(R.string.health_title), BasColors.Success)
                     if (probe.pathEnvStatus == "changed") {
                         Text(
@@ -309,19 +310,11 @@ private fun SectionHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        }
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = BasColors.Text,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -335,9 +328,9 @@ private fun UpdaterCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-        border = BorderStroke(1.dp, BasColors.Line),
+        shape = RoundedCornerShape(BasRadius.Lg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
