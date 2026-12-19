@@ -207,6 +207,8 @@ fun BasShellScreen(
                                 studioViewModel.importLocalFile(file, label, replaceExisting = true)
                             }
                         },
+                        onSaveCustomProfile = appViewModel::saveCustomProfile,
+                        onDeleteCustomProfile = appViewModel::deleteCustomProfile,
                     )
                 }
                 composable(BasDestination.DEVICE.route) {
@@ -296,6 +298,7 @@ fun BasShellScreen(
                         onRefreshProbe = appViewModel::refreshProbe,
                         onRunSafeMaintenance = appViewModel::runSafeMaintenance,
                         onShareDiagnostics = appViewModel::shareDiagnostics,
+                        onReplayOnboarding = appViewModel::replayOnboarding,
                     )
                 }
             }

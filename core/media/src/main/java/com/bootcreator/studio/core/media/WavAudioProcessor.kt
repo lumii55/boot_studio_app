@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 
 object WavAudioProcessor {
 
@@ -14,6 +15,8 @@ object WavAudioProcessor {
         sourceFile: File,
         startSec: Float,
         endSec: Float,
+        fadeInSec: Float = 0f,
+        fadeOutSec: Float = 0f,
     ): ByteArray? {
         if (!sourceFile.isFile) return null
         val duration = (endSec - startSec).coerceAtLeast(0.05f)
@@ -99,9 +102,10 @@ object WavAudioProcessor {
                 }
             }
 
-            val pcmBytes = pcmOut.toByteArray()
-            if (pcmBytes.isEmpty()) return null
-            wrapPcmAsWav(pcmBytes, sampleRate, channels)
+            val rawPcm = pcmOut.toByteArray()
+            if (rawPcm.isEmpty()) return null
+            val fadedPcm = applyFadesToPcm16Le(rawPcm, sampleRate, channels, fadeInSec, fadeOutSec)
+            wrapPcmAsWav(fadedPcm, sampleRate, channels)
         } catch (_: Throwable) {
             null
         } finally {
@@ -109,6 +113,80 @@ object WavAudioProcessor {
             runCatching { codec?.release() }
             runCatching { extractor.release() }
         }
+    }
+
+    fun applyFadesToWav(wavBytes: ByteArray, fadeInSec: Float, fadeOutSec: Float): ByteArray {
+        if (fadeInSec <= 0.005f && fadeOutSec <= 0.005f) return wavBytes
+        if (wavBytes.size < 44) return wavBytes
+        val riff = String(wavBytes, 0, 4, Charsets.US_ASCII)
+        val wave = String(wavBytes, 8, 4, Charsets.US_ASCII)
+        if (riff != "RIFF" || wave != "WAVE") return wavBytes
+
+        val bb = ByteBuffer.wrap(wavBytes).order(ByteOrder.LITTLE_ENDIAN)
+        val audioFormat = bb.getShort(20).toInt()
+        val channels = bb.getShort(22).toInt()
+        val sampleRate = bb.getInt(24)
+        val bitsPerSample = bb.getShort(34).toInt()
+        if (audioFormat != 1 || bitsPerSample != 16 || channels !in 1..2 || sampleRate <= 0) {
+            return wavBytes
+        }
+
+        var pos = 12
+        while (pos + 8 <= wavBytes.size) {
+            val id = String(wavBytes, pos, 4, Charsets.US_ASCII)
+            val size = bb.getInt(pos + 4)
+            if (id == "data" && size > 0 && pos + 8 + size <= wavBytes.size) {
+                val pcm = wavBytes.copyOfRange(pos + 8, pos + 8 + size)
+                val faded = applyFadesToPcm16Le(pcm, sampleRate, channels, fadeInSec, fadeOutSec)
+                val result = wavBytes.copyOf()
+                System.arraycopy(faded, 0, result, pos + 8, faded.size)
+                return result
+            }
+            if (size < 0) break
+            pos += 8 + size
+        }
+        return wavBytes
+    }
+
+    fun applyFadesToPcm16Le(
+        pcm16Le: ByteArray,
+        sampleRate: Int,
+        channels: Int,
+        fadeInSec: Float,
+        fadeOutSec: Float,
+    ): ByteArray {
+        if (fadeInSec <= 0.005f && fadeOutSec <= 0.005f) return pcm16Le
+        val safeChannels = channels.coerceIn(1, 2)
+        val frameSize = safeChannels * 2
+        val totalFrames = pcm16Le.size / frameSize
+        if (totalFrames <= 1 || sampleRate <= 0) return pcm16Le
+
+        val fadeInFrames = (fadeInSec.coerceAtLeast(0f) * sampleRate).roundToInt().coerceIn(0, totalFrames)
+        val fadeOutFrames = (fadeOutSec.coerceAtLeast(0f) * sampleRate).roundToInt().coerceIn(0, totalFrames)
+        if (fadeInFrames == 0 && fadeOutFrames == 0) return pcm16Le
+
+        val out = pcm16Le.copyOf()
+        val bb = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+        for (frame in 0 until totalFrames) {
+            var gain = 1f
+            if (fadeInFrames > 0 && frame < fadeInFrames) {
+                gain *= frame.toFloat() / fadeInFrames.toFloat()
+            }
+            if (fadeOutFrames > 0 && frame >= totalFrames - fadeOutFrames) {
+                val remaining = (totalFrames - 1 - frame).coerceAtLeast(0)
+                gain *= remaining.toFloat() / fadeOutFrames.toFloat()
+            }
+            if (gain < 0.9999f) {
+                val baseByte = frame * frameSize
+                for (ch in 0 until safeChannels) {
+                    val idx = baseByte + ch * 2
+                    val sample = bb.getShort(idx).toInt()
+                    val scaled = (sample * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                    bb.putShort(idx, scaled.toShort())
+                }
+            }
+        }
+        return out
     }
 
     fun wrapPcmAsWav(pcm16Le: ByteArray, sampleRate: Int, channels: Int): ByteArray {

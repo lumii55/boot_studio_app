@@ -1,5 +1,6 @@
 package com.bootcreator.studio.core.archive
 
+import android.graphics.Typeface
 import com.bootcreator.studio.core.media.FrameCompositor
 import com.bootcreator.studio.core.media.MediaFrameProvider
 import com.bootcreator.studio.core.media.OutputImageFormat
@@ -27,6 +28,7 @@ class BootAnimationExporter(
     suspend fun exportBootAnimation(
         project: StudioProjectSnapshot,
         outputZip: File,
+        fredokaTypeface: Typeface? = null,
         onProgress: (ExportProgress) -> Unit = {},
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
@@ -90,6 +92,7 @@ class BootAnimationExporter(
                                     focusY = out.focusY,
                                     layers = project.layers,
                                     timeSec = sampleTime,
+                                    fredokaTypeface = fredokaTypeface,
                                 )
                                 rawBmp?.recycle()
                                 val encoded = FrameCompositor.encodeFrame(composed, out.format, out.jpegQuality)
@@ -129,7 +132,7 @@ class BootAnimationExporter(
         }
     }
 
-    private fun resolveBuildParts(project: StudioProjectSnapshot): List<StudioPart> {
+    fun resolveBuildParts(project: StudioProjectSnapshot): List<StudioPart> {
         if (project.advancedPartsEnabled && project.parts.isNotEmpty()) {
             return project.parts.mapIndexed { idx, part ->
                 part.copy(folder = part.folder.ifBlank { "part$idx" })
@@ -157,6 +160,8 @@ class BootAnimationExporter(
                 endSec = m1,
                 audioMode = if (audio.enabled) audio.introMode else PartAudioMode.NONE,
                 audioFilePath = audio.introFilePath,
+                audioFadeInSec = audio.introFadeInSec,
+                audioFadeOutSec = audio.introFadeOutSec,
             )
         }
         if (m2 - m1 > 0.02f) {
@@ -170,6 +175,8 @@ class BootAnimationExporter(
                 endSec = m2,
                 audioMode = if (audio.enabled) audio.loopMode else PartAudioMode.NONE,
                 audioFilePath = audio.loopFilePath,
+                audioFadeInSec = audio.loopFadeInSec,
+                audioFadeOutSec = audio.loopFadeOutSec,
             )
         }
         if (m3 - m2 > 0.02f) {
@@ -183,6 +190,8 @@ class BootAnimationExporter(
                 endSec = m3,
                 audioMode = if (audio.enabled) audio.outroMode else PartAudioMode.NONE,
                 audioFilePath = audio.outroFilePath,
+                audioFadeInSec = audio.outroFadeInSec,
+                audioFadeOutSec = audio.outroFadeOutSec,
             )
         }
         if (result.isEmpty()) {
@@ -196,6 +205,8 @@ class BootAnimationExporter(
                 endSec = total,
                 audioMode = if (audio.enabled) audio.loopMode else PartAudioMode.NONE,
                 audioFilePath = audio.loopFilePath,
+                audioFadeInSec = audio.loopFadeInSec,
+                audioFadeOutSec = audio.loopFadeOutSec,
             )
         }
         return result
@@ -208,16 +219,28 @@ class BootAnimationExporter(
                 val src = part.sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
                     ?: project.sources.firstOrNull { it.hasAudio }
                     ?: return null
-                WavAudioProcessor.extractWavSegment(File(src.filePath), part.startSec, part.endSec)
+                WavAudioProcessor.extractWavSegment(
+                    sourceFile = File(src.filePath),
+                    startSec = part.startSec,
+                    endSec = part.endSec,
+                    fadeInSec = part.audioFadeInSec,
+                    fadeOutSec = part.audioFadeOutSec,
+                )
             }
             PartAudioMode.FILE -> {
                 val path = part.audioFilePath ?: return null
                 val file = File(path)
                 if (!file.isFile) return null
                 if (file.extension.equals("wav", ignoreCase = true)) {
-                    file.readBytes()
+                    WavAudioProcessor.applyFadesToWav(file.readBytes(), part.audioFadeInSec, part.audioFadeOutSec)
                 } else {
-                    WavAudioProcessor.extractWavSegment(file, 0f, (part.endSec - part.startSec).coerceAtLeast(1f))
+                    WavAudioProcessor.extractWavSegment(
+                        sourceFile = file,
+                        startSec = 0f,
+                        endSec = (part.endSec - part.startSec).coerceAtLeast(1f),
+                        fadeInSec = part.audioFadeInSec,
+                        fadeOutSec = part.audioFadeOutSec,
+                    )
                 }
             }
         }

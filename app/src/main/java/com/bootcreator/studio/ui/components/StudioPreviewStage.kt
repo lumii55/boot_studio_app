@@ -39,10 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -52,9 +54,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.bootcreator.studio.core.media.CompositionLayer
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FramingMode
+import com.bootcreator.studio.core.media.LayerFontFamily
+import com.bootcreator.studio.core.media.LayerTextAlign
 import com.bootcreator.studio.core.media.SourceMediaType
 import com.bootcreator.studio.core.media.StudioSource
 import com.bootcreator.studio.ui.theme.BasColors
+import com.bootcreator.studio.ui.theme.FredokaFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -190,6 +195,7 @@ fun StudioPreviewStage(
             activeLayers.forEach { layer ->
                 PreviewLayerOverlay(
                     layer = layer,
+                    playheadSec = playheadSec,
                     selected = layer.id == selectedLayerId,
                     boxWidthPx = boxWidthPx,
                     boxHeightPx = boxHeightPx,
@@ -398,23 +404,36 @@ private fun HardwareVideoSurface(
 @Composable
 private fun PreviewLayerOverlay(
     layer: CompositionLayer,
+    playheadSec: Float,
     selected: Boolean,
     boxWidthPx: Float,
     boxHeightPx: Float,
 ) {
     val density = LocalDensity.current
-    val cx = boxWidthPx * layer.xFraction.coerceIn(0f, 1f)
-    val cy = boxHeightPx * layer.yFraction.coerceIn(0f, 1f)
+    val eval = layer.evaluateAt(playheadSec)
+    val cx = boxWidthPx * eval.xFraction.coerceIn(0f, 1f)
+    val cy = boxHeightPx * eval.yFraction.coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(layer.opacity.coerceIn(0f, 1f)),
+            .alpha(eval.opacity.coerceIn(0f, 1f)),
     ) {
         when (layer.kind) {
             CompositionLayerKind.TEXT -> {
                 val baseScale = min(boxWidthPx, boxHeightPx) / 720f
-                val fontSp = (layer.fontSizeSp * baseScale * layer.scale.coerceIn(0.2f, 5f) / density.fontScale).coerceIn(10f, 96f)
+                val fontSp = (layer.fontSizeSp * baseScale * eval.scale.coerceIn(0.2f, 5f) / density.fontScale).coerceIn(10f, 96f)
+                val fontFamily = when (layer.fontFamily) {
+                    LayerFontFamily.FREDOKA -> FredokaFontFamily
+                    LayerFontFamily.SANS -> FontFamily.SansSerif
+                    LayerFontFamily.SERIF -> FontFamily.Serif
+                    LayerFontFamily.MONO -> FontFamily.Monospace
+                }
+                val align = when (layer.textAlign) {
+                    LayerTextAlign.LEFT -> TextAlign.Start
+                    LayerTextAlign.CENTER -> TextAlign.Center
+                    LayerTextAlign.RIGHT -> TextAlign.End
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -428,6 +447,7 @@ private fun PreviewLayerOverlay(
                             width = with(density) { (boxWidthPx * 0.8f).toDp() },
                             height = 72.dp,
                         )
+                        .graphicsLayer { rotationZ = eval.rotationDeg }
                         .then(
                             if (selected) {
                                 Modifier.border(1.5.dp, BasColors.Accent, RoundedCornerShape(8.dp))
@@ -440,10 +460,12 @@ private fun PreviewLayerOverlay(
                     Text(
                         text = layer.text,
                         color = Color(layer.colorArgb),
-                        textAlign = TextAlign.Center,
+                        textAlign = align,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                         style = TextStyle(
+                            fontFamily = fontFamily,
                             fontSize = fontSp.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
                             shadow = Shadow(
                                 color = Color.Black.copy(alpha = 0.75f),
                                 offset = Offset(0f, 3f),
@@ -465,7 +487,7 @@ private fun PreviewLayerOverlay(
                     }
                 }
                 val bmp = imgBmp ?: return
-                val basePx = min(boxWidthPx, boxHeightPx) * 0.35f * layer.scale.coerceIn(0.1f, 5f)
+                val basePx = min(boxWidthPx, boxHeightPx) * 0.35f * eval.scale.coerceIn(0.1f, 5f)
                 val ratio = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
                 val drawW = if (ratio >= 1f) basePx else basePx * ratio
                 val drawH = if (ratio >= 1f) basePx / ratio else basePx
@@ -482,6 +504,7 @@ private fun PreviewLayerOverlay(
                             width = with(density) { drawW.toDp() },
                             height = with(density) { drawH.toDp() },
                         )
+                        .graphicsLayer { rotationZ = eval.rotationDeg }
                         .then(
                             if (selected) {
                                 Modifier

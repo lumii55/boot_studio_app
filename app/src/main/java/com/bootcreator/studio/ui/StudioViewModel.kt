@@ -2,8 +2,10 @@ package com.bootcreator.studio.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bootcreator.studio.R
@@ -11,13 +13,19 @@ import com.bootcreator.studio.core.archive.BasProjectContainer
 import com.bootcreator.studio.core.archive.BootAnimationExporter
 import com.bootcreator.studio.core.archive.CompatibilityAnalyzer
 import com.bootcreator.studio.core.archive.ExportEstimate
+import com.bootcreator.studio.core.archive.ExportOptimizationPlan
+import com.bootcreator.studio.core.archive.ExportOptimizer
 import com.bootcreator.studio.core.archive.ExportProgress
+import com.bootcreator.studio.core.archive.Mp4VideoExporter
 import com.bootcreator.studio.core.archive.StandaloneModuleBuilder
+import com.bootcreator.studio.core.data.CustomExportProfile
 import com.bootcreator.studio.core.data.ProjectRepository
 import com.bootcreator.studio.core.data.SavedProjectEntity
 import com.bootcreator.studio.core.media.CompositionLayer
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FrameCompositor
+import com.bootcreator.studio.core.media.KeyframeEasing
+import com.bootcreator.studio.core.media.LayerKeyframe
 import com.bootcreator.studio.core.media.MediaFrameProvider
 import com.bootcreator.studio.core.media.MediaFrameSession
 import com.bootcreator.studio.core.media.PartAudioMode
@@ -39,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import kotlin.math.abs
 
 enum class MarkerSlot {
     INTRO_START,
@@ -64,6 +73,9 @@ data class StudioUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val estimate: ExportEstimate = ExportEstimate(0, 0L, emptyList()),
+    val optimizationPlan: ExportOptimizationPlan? = null,
+    val phoneWidth: Int = 1080,
+    val phoneHeight: Int = 2400,
     val recentProjects: List<SavedProjectEntity> = emptyList(),
     val busy: Boolean = false,
     val exportProgress: ExportProgress? = null,
@@ -75,7 +87,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val frameProvider = MediaFrameProvider()
     private val previewSession = MediaFrameSession()
     private val exporter = BootAnimationExporter(frameProvider)
+    private val mp4Exporter = Mp4VideoExporter(frameProvider, exporter)
     private val projectRepository = ProjectRepository(application)
+    private val fredokaTypeface: Typeface? = runCatching {
+        ResourcesCompat.getFont(application, R.font.fredoka_variable)
+    }.getOrNull()
 
     private val undoStack = ArrayDeque<StudioProjectSnapshot>()
     private val redoStack = ArrayDeque<StudioProjectSnapshot>()
@@ -98,7 +114,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             it.copy(
                 project = initial,
+                phoneWidth = defaultW,
+                phoneHeight = defaultH,
                 estimate = CompatibilityAnalyzer.analyze(initial, "${defaultW}x${defaultH}", false),
+                optimizationPlan = ExportOptimizer.suggest(initial, "${defaultW}x${defaultH}", false),
             )
         }
         viewModelScope.launch {
@@ -483,6 +502,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun splitPartAtPlayhead() {
+        val t = _uiState.value.playheadSec
+        mutateProject { current ->
+            if (!current.advancedPartsEnabled || current.parts.isEmpty()) return@mutateProject current
+            val idx = current.parts.indexOfFirst { t > it.startSec + 0.08f && t < it.endSec - 0.08f }
+            if (idx < 0) return@mutateProject current
+            val target = current.parts[idx]
+            val firstHalf = target.copy(endSec = t)
+            val secondHalf = target.copy(
+                id = UUID.randomUUID().toString().take(8),
+                startSec = t,
+                endSec = target.endSec,
+            )
+            val mutable = current.parts.toMutableList()
+            mutable[idx] = firstHalf
+            mutable.add(idx + 1, secondHalf)
+            current.copy(parts = mutable.mapIndexed { i, p -> p.copy(folder = "part$i") })
+        }
+    }
+
     fun selectLayer(id: String?) {
         _uiState.update { it.copy(selectedLayerId = id) }
     }
@@ -533,9 +572,92 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateLayer(updated: CompositionLayer) {
-        mutateProject { current ->
-            current.copy(layers = current.layers.map { if (it.id == updated.id) updated else it })
+        val t = _uiState.value.playheadSec
+        val synced = if (updated.keyframes.isNotEmpty()) {
+            val existingIdx = updated.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
+            if (existingIdx >= 0) {
+                val kf = updated.keyframes[existingIdx].copy(
+                    xFraction = updated.xFraction,
+                    yFraction = updated.yFraction,
+                    scale = updated.scale,
+                    rotationDeg = updated.rotationDeg,
+                    opacity = updated.opacity,
+                )
+                val list = updated.keyframes.toMutableList()
+                list[existingIdx] = kf
+                updated.copy(keyframes = list.sortedBy { it.timeSec })
+            } else {
+                updated
+            }
+        } else {
+            updated
         }
+        mutateProject { current ->
+            current.copy(layers = current.layers.map { if (it.id == synced.id) synced else it })
+        }
+    }
+
+    fun upsertKeyframeAtPlayhead(layerId: String, easing: KeyframeEasing = KeyframeEasing.EASE_IN_OUT) {
+        val t = _uiState.value.playheadSec
+        mutateProject { current ->
+            val layers = current.layers.map { layer ->
+                if (layer.id != layerId) return@map layer
+                val eval = layer.evaluateAt(t)
+                val newKf = LayerKeyframe(
+                    timeSec = t,
+                    xFraction = if (layer.keyframes.isEmpty()) layer.xFraction else eval.xFraction,
+                    yFraction = if (layer.keyframes.isEmpty()) layer.yFraction else eval.yFraction,
+                    scale = if (layer.keyframes.isEmpty()) layer.scale else eval.scale,
+                    rotationDeg = if (layer.keyframes.isEmpty()) layer.rotationDeg else eval.rotationDeg,
+                    opacity = if (layer.keyframes.isEmpty()) layer.opacity else eval.opacity,
+                    easing = easing,
+                )
+                val filtered = layer.keyframes.filterNot { abs(it.timeSec - t) <= 0.12f }
+                layer.copy(
+                    xFraction = newKf.xFraction,
+                    yFraction = newKf.yFraction,
+                    scale = newKf.scale,
+                    rotationDeg = newKf.rotationDeg,
+                    opacity = newKf.opacity,
+                    keyframes = (filtered + newKf).sortedBy { it.timeSec },
+                )
+            }
+            current.copy(layers = layers)
+        }
+    }
+
+    fun removeKeyframeNearPlayhead(layerId: String) {
+        val t = _uiState.value.playheadSec
+        mutateProject { current ->
+            val layers = current.layers.map { layer ->
+                if (layer.id != layerId) return@map layer
+                layer.copy(keyframes = layer.keyframes.filterNot { abs(it.timeSec - t) <= 0.12f })
+            }
+            current.copy(layers = layers)
+        }
+    }
+
+    fun clearLayerKeyframes(layerId: String) {
+        mutateProject { current ->
+            val layers = current.layers.map { layer ->
+                if (layer.id != layerId) return@map layer
+                layer.copy(keyframes = emptyList())
+            }
+            current.copy(layers = layers)
+        }
+    }
+
+    fun seekToAdjacentKeyframe(layerId: String, next: Boolean) {
+        val layer = _uiState.value.project.layers.firstOrNull { it.id == layerId } ?: return
+        val sorted = layer.keyframes.sortedBy { it.timeSec }
+        if (sorted.isEmpty()) return
+        val t = _uiState.value.playheadSec
+        val target = if (next) {
+            sorted.firstOrNull { it.timeSec > t + 0.05f } ?: sorted.first()
+        } else {
+            sorted.lastOrNull { it.timeSec < t - 0.05f } ?: sorted.last()
+        }
+        seekTo(target.timeSec)
     }
 
     fun removeLayer(id: String) {
@@ -552,12 +674,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (selectedId != null) {
             val layer = _uiState.value.project.layers.firstOrNull { it.id == selectedId }
             if (layer != null) {
-                updateLayer(
-                    layer.copy(
-                        xFraction = (layer.xFraction + dxFraction).coerceIn(0f, 1f),
-                        yFraction = (layer.yFraction + dyFraction).coerceIn(0f, 1f),
+                val t = _uiState.value.playheadSec
+                val base = layer.evaluateAt(t)
+                val nx = (base.xFraction + dxFraction).coerceIn(0f, 1f)
+                val ny = (base.yFraction + dyFraction).coerceIn(0f, 1f)
+                val updated = if (layer.keyframes.isNotEmpty()) {
+                    val existingIdx = layer.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
+                    val newKf = LayerKeyframe(
+                        timeSec = t,
+                        xFraction = nx,
+                        yFraction = ny,
+                        scale = base.scale,
+                        rotationDeg = base.rotationDeg,
+                        opacity = base.opacity,
+                        easing = if (existingIdx >= 0) layer.keyframes[existingIdx].easing else KeyframeEasing.EASE_IN_OUT,
                     )
-                )
+                    val filtered = layer.keyframes.filterNot { abs(it.timeSec - t) <= 0.12f }
+                    layer.copy(
+                        xFraction = nx,
+                        yFraction = ny,
+                        keyframes = (filtered + newKf).sortedBy { it.timeSec },
+                    )
+                } else {
+                    layer.copy(xFraction = nx, yFraction = ny)
+                }
+                mutateProject { current ->
+                    current.copy(layers = current.layers.map { if (it.id == updated.id) updated else it })
+                }
                 return
             }
         }
@@ -584,6 +727,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 AudioSection.INTRO -> a.copy(introMode = mode)
                 AudioSection.LOOP -> a.copy(loopMode = mode)
                 AudioSection.OUTRO -> a.copy(outroMode = mode)
+            }
+            current.copy(audio = updated)
+        }
+    }
+
+    fun setSectionAudioFade(section: AudioSection, fadeInSec: Float? = null, fadeOutSec: Float? = null) {
+        mutateProject { current ->
+            val a = current.audio
+            val updated = when (section) {
+                AudioSection.INTRO -> a.copy(
+                    introFadeInSec = (fadeInSec ?: a.introFadeInSec).coerceIn(0f, 3f),
+                    introFadeOutSec = (fadeOutSec ?: a.introFadeOutSec).coerceIn(0f, 3f),
+                )
+                AudioSection.LOOP -> a.copy(
+                    loopFadeInSec = (fadeInSec ?: a.loopFadeInSec).coerceIn(0f, 3f),
+                    loopFadeOutSec = (fadeOutSec ?: a.loopFadeOutSec).coerceIn(0f, 3f),
+                )
+                AudioSection.OUTRO -> a.copy(
+                    outroFadeInSec = (fadeInSec ?: a.outroFadeInSec).coerceIn(0f, 3f),
+                    outroFadeOutSec = (fadeOutSec ?: a.outroFadeOutSec).coerceIn(0f, 3f),
+                )
             }
             current.copy(audio = updated)
         }
@@ -626,6 +790,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             scheduleFallbackRender(_uiState.value.playheadSec)
         }
     }
+
+    fun applyOptimizationPlan() {
+        val plan = _uiState.value.optimizationPlan ?: return
+        updateOutput { plan.optimizedOutput }
+        _uiState.update { it.copy(statusMessage = str(R.string.msg_optimizer_applied, plan.savingsPercent)) }
+    }
+
+    fun applyCustomProfile(profile: CustomExportProfile) {
+        updateOutput { out ->
+            out.copy(
+                width = profile.width,
+                height = profile.height,
+                fps = profile.fps,
+                format = profile.format,
+                jpegQuality = profile.jpegQuality,
+                framingMode = profile.framingMode,
+            )
+        }
+        _uiState.update { it.copy(statusMessage = str(R.string.msg_profile_applied, profile.name)) }
+    }
+
+    fun resolveSimulationParts(): List<StudioPart> = exporter.resolveBuildParts(_uiState.value.project)
 
     fun undo() {
         val prev = undoStack.removeLastOrNull() ?: return
@@ -710,7 +896,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
             val proj = _uiState.value.project
             val tempZip = File(getApplication<Application>().cacheDir, "exports/build_${System.currentTimeMillis()}.zip")
-            val built = exporter.exportBootAnimation(proj, tempZip) { prog ->
+            val built = exporter.exportBootAnimation(proj, tempZip, fredokaTypeface) { prog ->
                 _uiState.update { it.copy(exportProgress = prog) }
             }
             if (built.isFailure) {
@@ -763,13 +949,51 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun exportMp4VideoToUri(destUri: Uri) {
+        viewModelScope.launch {
+            stopPlayback()
+            _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
+            val proj = _uiState.value.project
+            val tempMp4 = File(getApplication<Application>().cacheDir, "exports/video_${System.currentTimeMillis()}.mp4")
+            val built = mp4Exporter.exportMp4Video(proj, tempMp4, fredokaTypeface) { prog ->
+                _uiState.update { it.copy(exportProgress = prog) }
+            }
+            if (built.isFailure) {
+                tempMp4.delete()
+                _uiState.update {
+                    it.copy(
+                        busy = false,
+                        exportProgress = null,
+                        statusMessage = built.exceptionOrNull()?.message ?: str(R.string.msg_export_failed),
+                    )
+                }
+                return@launch
+            }
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
+                        tempMp4.inputStream().use { it.copyTo(out) }
+                    } ?: error("Cannot save video file")
+                }
+            }
+            tempMp4.delete()
+            _uiState.update {
+                it.copy(
+                    busy = false,
+                    exportProgress = null,
+                    statusMessage = if (saved.isSuccess) str(R.string.msg_video_exported) else saved.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
     fun buildAndDeliver(onBuilt: (File, String) -> Unit) {
         viewModelScope.launch {
             stopPlayback()
             _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
             val proj = _uiState.value.project
             val outZip = File(getApplication<Application>().cacheDir, "exports/direct_${System.currentTimeMillis()}.zip")
-            val built = exporter.exportBootAnimation(proj, outZip) { prog ->
+            val built = exporter.exportBootAnimation(proj, outZip, fredokaTypeface) { prog ->
                 _uiState.update { it.copy(exportProgress = prog) }
             }
             _uiState.update { it.copy(busy = false, exportProgress = null) }
@@ -795,6 +1019,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun applySnapshotWithoutPush(snapshot: StudioProjectSnapshot) {
         val estimate = CompatibilityAnalyzer.analyze(snapshot, deviceResolutionHint, qmgHint)
+        val plan = ExportOptimizer.suggest(snapshot, deviceResolutionHint, qmgHint)
         val total = snapshot.totalDurationSec.coerceAtLeast(0f)
         _uiState.update {
             it.copy(
@@ -803,13 +1028,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 estimate = estimate,
+                optimizationPlan = plan,
             )
         }
     }
 
     private fun recomputeEstimate() {
         _uiState.update {
-            it.copy(estimate = CompatibilityAnalyzer.analyze(it.project, deviceResolutionHint, qmgHint))
+            it.copy(
+                estimate = CompatibilityAnalyzer.analyze(it.project, deviceResolutionHint, qmgHint),
+                optimizationPlan = ExportOptimizer.suggest(it.project, deviceResolutionHint, qmgHint),
+            )
         }
     }
 

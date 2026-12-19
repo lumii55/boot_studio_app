@@ -9,12 +9,22 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private val Context.basSettingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "bas_settings")
 
 class SettingsRepository(private val context: Context) {
 
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
     val settings: Flow<BasAppSettings> = context.basSettingsDataStore.data.map { prefs ->
+        val rawProfiles = prefs[KEY_CUSTOM_PROFILES]
+        val profiles = if (!rawProfiles.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<CustomExportProfile>>(rawProfiles) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
         BasAppSettings(
             autoCheckUpdates = prefs[KEY_AUTO_CHECK_UPDATES] ?: false,
             preferRootApkInstall = prefs[KEY_PREFER_ROOT_APK_INSTALL] ?: false,
@@ -23,6 +33,7 @@ class SettingsRepository(private val context: Context) {
             dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: true,
             onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
             rootModeEnabled = prefs[KEY_ROOT_MODE_ENABLED] ?: true,
+            customProfiles = profiles,
         )
     }
 
@@ -54,6 +65,25 @@ class SettingsRepository(private val context: Context) {
         context.basSettingsDataStore.edit { it[KEY_ROOT_MODE_ENABLED] = enabled }
     }
 
+    suspend fun saveCustomProfile(profile: CustomExportProfile) {
+        context.basSettingsDataStore.edit { prefs ->
+            val current = prefs[KEY_CUSTOM_PROFILES]?.let {
+                runCatching { json.decodeFromString<List<CustomExportProfile>>(it) }.getOrNull()
+            }.orEmpty()
+            val updated = (current.filterNot { it.id == profile.id } + profile).takeLast(12)
+            prefs[KEY_CUSTOM_PROFILES] = json.encodeToString(updated)
+        }
+    }
+
+    suspend fun deleteCustomProfile(id: String) {
+        context.basSettingsDataStore.edit { prefs ->
+            val current = prefs[KEY_CUSTOM_PROFILES]?.let {
+                runCatching { json.decodeFromString<List<CustomExportProfile>>(it) }.getOrNull()
+            }.orEmpty()
+            prefs[KEY_CUSTOM_PROFILES] = json.encodeToString(current.filterNot { it.id == id })
+        }
+    }
+
     companion object {
         private val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         private val KEY_PREFER_ROOT_APK_INSTALL = booleanPreferencesKey("prefer_root_apk_install")
@@ -62,5 +92,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_ROOT_MODE_ENABLED = booleanPreferencesKey("root_mode_enabled")
+        private val KEY_CUSTOM_PROFILES = stringPreferencesKey("custom_profiles_json")
     }
 }

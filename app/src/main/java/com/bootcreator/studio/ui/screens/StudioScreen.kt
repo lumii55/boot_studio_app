@@ -38,6 +38,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -46,29 +48,41 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.FormatAlignCenter
+import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -113,9 +127,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.archive.DiagnosticSeverity
+import com.bootcreator.studio.core.data.CustomExportProfile
 import com.bootcreator.studio.core.data.SavedProjectEntity
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FramingMode
+import com.bootcreator.studio.core.media.KeyframeEasing
+import com.bootcreator.studio.core.media.LayerFontFamily
+import com.bootcreator.studio.core.media.LayerTextAlign
 import com.bootcreator.studio.core.media.OutputImageFormat
 import com.bootcreator.studio.core.media.PartAudioMode
 import com.bootcreator.studio.ui.AudioSection
@@ -123,6 +141,7 @@ import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.MarkerSlot
 import com.bootcreator.studio.ui.StudioUiState
 import com.bootcreator.studio.ui.StudioViewModel
+import com.bootcreator.studio.ui.components.BootSimulatorDialog
 import com.bootcreator.studio.ui.components.CapCutTimeline
 import com.bootcreator.studio.ui.components.MetaLine
 import com.bootcreator.studio.ui.components.StudioPreviewStage
@@ -131,6 +150,9 @@ import com.bootcreator.studio.ui.theme.BasColors
 import com.bootcreator.studio.ui.theme.BasRadius
 import java.io.File
 import java.util.Locale
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private enum class EditorTool {
     SOURCES,
@@ -149,9 +171,12 @@ fun StudioScreen(
     onApplyBuiltZip: (File, String) -> Unit,
     onTestBuiltZip: (File, String) -> Unit,
     onPullFromPhone: () -> Unit,
+    onSaveCustomProfile: (CustomExportProfile) -> Unit,
+    onDeleteCustomProfile: (String) -> Unit,
 ) {
     var activeTool by remember { mutableStateOf<EditorTool?>(null) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showBootSimulator by remember { mutableStateOf(false) }
     var showAddTextDialog by remember { mutableStateOf(false) }
     var textDraft by remember { mutableStateOf("") }
     var pendingAudioSection by remember { mutableStateOf(AudioSection.LOOP) }
@@ -191,6 +216,10 @@ fun StudioScreen(
 
     val exportModulePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) studioViewModel.exportBootAnimationToUri(uri, asFlashableModule = true)
+    }
+
+    val exportMp4Picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        if (uri != null) studioViewModel.exportMp4VideoToUri(uri)
     }
 
     if (showAddTextDialog) {
@@ -265,6 +294,15 @@ fun StudioScreen(
         }
     }
 
+    if (showBootSimulator) {
+        val simParts = remember(project) { studioViewModel.resolveSimulationParts() }
+        BootSimulatorDialog(
+            project = project,
+            parts = simParts,
+            onDismiss = { showBootSimulator = false },
+        )
+    }
+
     if (showExportSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -290,6 +328,11 @@ fun StudioScreen(
                 onExportModule = {
                     exportModulePicker.launch("${project.output.name.ifBlank { "bootanimation" }}_module.zip")
                 },
+                onExportMp4 = {
+                    exportMp4Picker.launch("${project.output.name.ifBlank { "bootanimation" }}.mp4")
+                },
+                onSaveCustomProfile = onSaveCustomProfile,
+                onDeleteCustomProfile = onDeleteCustomProfile,
             )
         }
     }
@@ -483,6 +526,19 @@ fun StudioScreen(
                                 contentDescription = stringResource(R.string.cd_reset_focus),
                                 tint = BasColors.TextSoft,
                                 modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                studioViewModel.stopPlayback()
+                                showBootSimulator = true
+                            },
+                        ) {
+                            Icon(
+                                Icons.Rounded.PlayCircle,
+                                contentDescription = stringResource(R.string.sim_title),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
@@ -754,6 +810,41 @@ fun StudioScreen(
                                                                     modifier = Modifier.fillMaxWidth(),
                                                                 )
                                                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                    listOf(
+                                                                        LayerFontFamily.FREDOKA to "Fredoka",
+                                                                        LayerFontFamily.SANS to stringResource(R.string.font_sans),
+                                                                        LayerFontFamily.SERIF to stringResource(R.string.font_serif),
+                                                                        LayerFontFamily.MONO to stringResource(R.string.font_mono),
+                                                                    ).forEach { (family, label) ->
+                                                                        FilterChip(
+                                                                            selected = layer.fontFamily == family,
+                                                                            onClick = { studioViewModel.updateLayer(layer.copy(fontFamily = family)) },
+                                                                            label = { Text(label) },
+                                                                        )
+                                                                    }
+                                                                }
+                                                                Row(
+                                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                ) {
+                                                                    FilterChip(
+                                                                        selected = layer.bold,
+                                                                        onClick = { studioViewModel.updateLayer(layer.copy(bold = !layer.bold)) },
+                                                                        label = { Icon(Icons.Rounded.FormatBold, contentDescription = stringResource(R.string.layer_bold), modifier = Modifier.size(18.dp)) },
+                                                                    )
+                                                                    listOf(
+                                                                        LayerTextAlign.LEFT to Icons.AutoMirrored.Rounded.FormatAlignLeft,
+                                                                        LayerTextAlign.CENTER to Icons.Rounded.FormatAlignCenter,
+                                                                        LayerTextAlign.RIGHT to Icons.AutoMirrored.Rounded.FormatAlignRight,
+                                                                    ).forEach { (align, alignIcon) ->
+                                                                        FilterChip(
+                                                                            selected = layer.textAlign == align,
+                                                                            onClick = { studioViewModel.updateLayer(layer.copy(textAlign = align)) },
+                                                                            label = { Icon(alignIcon, contentDescription = align.name, modifier = Modifier.size(18.dp)) },
+                                                                        )
+                                                                    }
+                                                                }
+                                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                                     palette.forEach { (argb, nameRes) ->
                                                                         val colorName = stringResource(nameRes)
                                                                         val chosen = layer.colorArgb == argb
@@ -795,26 +886,72 @@ fun StudioScreen(
                                                                     }
                                                                 }
                                                             }
+                                                            val eval = layer.evaluateAt(studioState.playheadSec)
                                                             Text(
-                                                                stringResource(R.string.layer_scale_label, String.format(Locale.US, "%.1fx", layer.scale)),
+                                                                stringResource(R.string.layer_scale_label, String.format(Locale.US, "%.1fx", eval.scale)),
                                                                 style = MaterialTheme.typography.bodySmall,
                                                                 color = BasColors.Muted,
                                                             )
                                                             Slider(
-                                                                value = layer.scale,
+                                                                value = eval.scale,
                                                                 onValueChange = { studioViewModel.updateLayer(layer.copy(scale = it)) },
                                                                 valueRange = 0.3f..3.0f,
                                                             )
                                                             Text(
-                                                                stringResource(R.string.layer_opacity_label, (layer.opacity * 100).toInt()),
+                                                                stringResource(R.string.layer_rotation_label, eval.rotationDeg.roundToInt()),
                                                                 style = MaterialTheme.typography.bodySmall,
                                                                 color = BasColors.Muted,
                                                             )
                                                             Slider(
-                                                                value = layer.opacity,
-                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(opacity = it)) },
-                                                                valueRange = 0.1f..1.0f,
+                                                                value = eval.rotationDeg,
+                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(rotationDeg = it)) },
+                                                                valueRange = -180f..180f,
                                                             )
+                                                            Text(
+                                                                stringResource(R.string.layer_opacity_label, (eval.opacity * 100).toInt()),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = BasColors.Muted,
+                                                            )
+                                                            Slider(
+                                                                value = eval.opacity,
+                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(opacity = it)) },
+                                                                valueRange = 0.0f..1.0f,
+                                                            )
+                                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                            val hasKfHere = layer.keyframes.any { abs(it.timeSec - studioState.playheadSec) <= 0.12f }
+                                                            Text(
+                                                                text = stringResource(R.string.layer_keyframes_header, layer.keyframes.size),
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                color = BasColors.TextSoft,
+                                                            )
+                                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                OutlinedButton(
+                                                                    onClick = {
+                                                                        if (hasKfHere) {
+                                                                            studioViewModel.removeKeyframeNearPlayhead(layer.id)
+                                                                        } else {
+                                                                            studioViewModel.upsertKeyframeAtPlayhead(layer.id, KeyframeEasing.EASE_IN_OUT)
+                                                                        }
+                                                                    },
+                                                                ) {
+                                                                    Text(
+                                                                        stringResource(
+                                                                            if (hasKfHere) R.string.layer_keyframe_remove else R.string.layer_keyframe_add
+                                                                        )
+                                                                    )
+                                                                }
+                                                                if (layer.keyframes.isNotEmpty()) {
+                                                                    IconButton(onClick = { studioViewModel.seekToAdjacentKeyframe(layer.id, next = false) }) {
+                                                                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.layer_keyframe_prev))
+                                                                    }
+                                                                    IconButton(onClick = { studioViewModel.seekToAdjacentKeyframe(layer.id, next = true) }) {
+                                                                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.layer_keyframe_next))
+                                                                    }
+                                                                    TextButton(onClick = { studioViewModel.clearLayerKeyframes(layer.id) }) {
+                                                                        Text(stringResource(R.string.action_clear), color = BasColors.Danger)
+                                                                    }
+                                                                }
+                                                            }
                                                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                                 OutlinedButton(onClick = {
                                                                     val t = studioState.playheadSec
@@ -876,10 +1013,11 @@ fun StudioScreen(
                                         }
                                         if (project.audio.enabled) {
                                             listOf(
-                                                Triple(AudioSection.INTRO, "Intro", project.audio.introMode),
-                                                Triple(AudioSection.LOOP, "Loop", project.audio.loopMode),
-                                                Triple(AudioSection.OUTRO, "Outro", project.audio.outroMode),
-                                            ).forEach { (section, label, mode) ->
+                                                Triple(AudioSection.INTRO, "Intro", Triple(project.audio.introMode, project.audio.introFadeInSec, project.audio.introFadeOutSec)),
+                                                Triple(AudioSection.LOOP, "Loop", Triple(project.audio.loopMode, project.audio.loopFadeInSec, project.audio.loopFadeOutSec)),
+                                                Triple(AudioSection.OUTRO, "Outro", Triple(project.audio.outroMode, project.audio.outroFadeInSec, project.audio.outroFadeOutSec)),
+                                            ).forEach { (section, label, cfg) ->
+                                                val (mode, fadeInSec, fadeOutSec) = cfg
                                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(label, style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
                                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -904,6 +1042,28 @@ fun StudioScreen(
                                                                 Spacer(Modifier.width(4.dp))
                                                                 Text(stringResource(R.string.audio_file))
                                                             },
+                                                        )
+                                                    }
+                                                    if (mode != PartAudioMode.NONE) {
+                                                        Text(
+                                                            text = stringResource(R.string.audio_fade_in_label, String.format(Locale.US, "%.1fs", fadeInSec)),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        Slider(
+                                                            value = fadeInSec,
+                                                            onValueChange = { studioViewModel.setSectionAudioFade(section, fadeInSec = it) },
+                                                            valueRange = 0f..2f,
+                                                        )
+                                                        Text(
+                                                            text = stringResource(R.string.audio_fade_out_label, String.format(Locale.US, "%.1fs", fadeOutSec)),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        Slider(
+                                                            value = fadeOutSec,
+                                                            onValueChange = { studioViewModel.setSectionAudioFade(section, fadeOutSec = it) },
+                                                            valueRange = 0f..2f,
                                                         )
                                                     }
                                                 }
@@ -987,10 +1147,20 @@ fun StudioScreen(
                                                     }
                                                 }
                                             }
-                                            OutlinedButton(onClick = studioViewModel::addPart, modifier = Modifier.fillMaxWidth()) {
-                                                Icon(Icons.Rounded.Add, contentDescription = null)
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(stringResource(R.string.studio_add_part))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                OutlinedButton(onClick = studioViewModel::addPart, modifier = Modifier.weight(1f)) {
+                                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(stringResource(R.string.studio_add_part))
+                                                }
+                                                OutlinedButton(onClick = studioViewModel::splitPartAtPlayhead, modifier = Modifier.weight(1f)) {
+                                                    Icon(Icons.Rounded.ContentCut, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(stringResource(R.string.studio_split_part))
+                                                }
                                             }
                                         } else {
                                             Text(stringResource(R.string.studio_simple_parts_hint), style = MaterialTheme.typography.bodySmall, color = BasColors.Muted)
@@ -1298,20 +1468,32 @@ private fun ExportOutputSheetContent(
     onTestBuiltZip: (File, String) -> Unit,
     onExportZip: () -> Unit,
     onExportModule: () -> Unit,
+    onExportMp4: () -> Unit,
+    onSaveCustomProfile: (CustomExportProfile) -> Unit,
+    onDeleteCustomProfile: (String) -> Unit,
 ) {
     val project = studioState.project
     val focusManager = LocalFocusManager.current
-    val presetPairs = remember(appState.deviceProbe?.resolution) {
+    val phoneResPair = remember(appState.deviceProbe?.resolution, studioState.phoneWidth, studioState.phoneHeight) {
+        val probeRes = appState.deviceProbe?.resolution?.split('x')?.takeIf { it.size == 2 }
+        val pw = probeRes?.get(0)?.toIntOrNull()
+        val ph = probeRes?.get(1)?.toIntOrNull()
+        if (pw != null && ph != null && pw in 64..4096 && ph in 64..4096) {
+            pw to ph
+        } else {
+            studioState.phoneWidth to studioState.phoneHeight
+        }
+    }
+    val phoneChipLabel = stringResource(R.string.resolution_my_phone, phoneResPair.first, phoneResPair.second)
+    val presetPairs = remember(phoneResPair, phoneChipLabel) {
         buildList<Pair<String, Pair<Int, Int>>> {
-            add("720×1600" to (720 to 1600))
-            add("1080×2400" to (1080 to 2400))
-            add("1440×3200" to (1440 to 3200))
-            appState.deviceProbe?.resolution?.split('x')?.takeIf { it.size == 2 }?.let { parts ->
-                val pw = parts[0].toIntOrNull()
-                val ph = parts[1].toIntOrNull()
-                if (pw != null && ph != null && none { it.second == (pw to ph) }) {
-                    add("${pw}×${ph}" to (pw to ph))
-                }
+            add(phoneChipLabel to phoneResPair)
+            listOf(
+                "720×1600" to (720 to 1600),
+                "1080×2400" to (1080 to 2400),
+                "1440×3200" to (1440 to 3200),
+            ).forEach { entry ->
+                if (entry.second != phoneResPair) add(entry)
             }
         }
     }
@@ -1319,6 +1501,62 @@ private fun ExportOutputSheetContent(
     var showCustomRes by remember { mutableStateOf(!matchesPreset) }
     var customWidthText by remember(project.output.width) { mutableStateOf(project.output.width.toString()) }
     var customHeightText by remember(project.output.height) { mutableStateOf(project.output.height.toString()) }
+    var showSaveProfileDialog by remember { mutableStateOf(false) }
+    var profileNameDraft by remember { mutableStateOf("") }
+
+    if (showSaveProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveProfileDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.profile_save_title), color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                OutlinedTextField(
+                    value = profileNameDraft,
+                    onValueChange = { profileNameDraft = it },
+                    label = { Text(stringResource(R.string.profile_name_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = profileNameDraft.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onSaveCustomProfile(
+                                CustomExportProfile(
+                                    id = UUID.randomUUID().toString().take(8),
+                                    name = trimmed,
+                                    width = project.output.width,
+                                    height = project.output.height,
+                                    fps = project.output.fps,
+                                    format = project.output.format,
+                                    jpegQuality = project.output.jpegQuality,
+                                    framingMode = project.output.framingMode,
+                                )
+                            )
+                            profileNameDraft = ""
+                            showSaveProfileDialog = false
+                        }
+                    },
+                    enabled = profileNameDraft.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveProfileDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1341,18 +1579,69 @@ private fun ExportOutputSheetContent(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.profiles_section_title), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
+            TextButton(
+                onClick = {
+                    profileNameDraft = "${project.output.width}×${project.output.height} ${project.output.fps}fps"
+                    showSaveProfileDialog = true
+                },
+            ) {
+                Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.profile_save_current))
+            }
+        }
+        if (appState.settings.customProfiles.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                appState.settings.customProfiles.forEach { profile ->
+                    val active = project.output.width == profile.width &&
+                        project.output.height == profile.height &&
+                        project.output.fps == profile.fps &&
+                        project.output.format == profile.format
+                    FilterChip(
+                        selected = active,
+                        onClick = {
+                            showCustomRes = false
+                            studioViewModel.applyCustomProfile(profile)
+                        },
+                        label = { Text(profile.name) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_delete),
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { onDeleteCustomProfile(profile.id) },
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
         Text(stringResource(R.string.studio_resolution_presets), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            presetPairs.forEach { (label, pair) ->
+            presetPairs.forEachIndexed { idx, (label, pair) ->
                 FilterChip(
                     selected = !showCustomRes && project.output.width == pair.first && project.output.height == pair.second,
                     onClick = {
                         showCustomRes = false
                         studioViewModel.updateOutput { it.copy(width = pair.first, height = pair.second) }
                     },
+                    leadingIcon = if (idx == 0) {
+                        { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    } else null,
                     label = { Text(label) },
                 )
             }
@@ -1440,6 +1729,63 @@ private fun ExportOutputSheetContent(
 
         MetaLine("${project.output.width}×${project.output.height} · ${studioState.estimate.estimatedFrames} frames · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}")
 
+        val optPlan = studioState.optimizationPlan
+        if (optPlan != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(BasRadius.Md),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.optimizer_card_title, optPlan.savingsPercent),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.optimizer_card_desc,
+                                    formatBytes(optPlan.currentSizeBytes),
+                                    formatBytes(optPlan.optimizedSizeBytes),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = studioViewModel::applyOptimizationPlan,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                        ),
+                    ) {
+                        Text(stringResource(R.string.optimizer_apply))
+                    }
+                }
+            }
+        }
+
         studioState.estimate.diagnostics.forEach { diag ->
             val color = when (diag.severity) {
                 DiagnosticSeverity.BLOCKED -> BasColors.Danger
@@ -1503,6 +1849,16 @@ private fun ExportOutputSheetContent(
             ) {
                 Text(stringResource(R.string.studio_export_module))
             }
+        }
+
+        OutlinedButton(
+            onClick = onExportMp4,
+            enabled = canExport,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.VideoFile, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.studio_export_mp4))
         }
 
         Spacer(Modifier.height(14.dp))

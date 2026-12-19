@@ -972,6 +972,18 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { settingsRepository.setOnboardingCompleted(true) }
     }
 
+    fun replayOnboarding() {
+        viewModelScope.launch { settingsRepository.setOnboardingCompleted(false) }
+    }
+
+    fun saveCustomProfile(profile: com.bootcreator.studio.core.data.CustomExportProfile) {
+        viewModelScope.launch { settingsRepository.saveCustomProfile(profile) }
+    }
+
+    fun deleteCustomProfile(id: String) {
+        viewModelScope.launch { settingsRepository.deleteCustomProfile(id) }
+    }
+
     fun setLanguage(tag: String) {
         viewModelScope.launch {
             settingsRepository.setLanguageTag(tag)
