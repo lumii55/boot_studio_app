@@ -4,14 +4,19 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -23,15 +28,19 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Queue
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,8 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,7 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.data.HistoryEntryEntity
@@ -98,17 +109,54 @@ fun LibraryScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = BasColors.Surface,
-            contentColor = BasColors.Accent,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            tabs.forEachIndexed { idx, title ->
-                Tab(
-                    selected = selectedTab == idx,
-                    onClick = { selectedTab = idx },
-                    text = { Text(title) },
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.library_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = BasColors.Text,
                 )
+                Text(
+                    text = stringResource(R.string.library_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BasColors.Muted,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(BasColors.Surface)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                tabs.forEachIndexed { idx, title ->
+                    val selected = selectedTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) BasColors.Accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .clickable { selectedTab = idx }
+                            .padding(vertical = 9.dp, horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) BasColors.Accent else BasColors.Muted,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
 
@@ -116,7 +164,7 @@ fun LibraryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (selectedTab) {
@@ -152,6 +200,7 @@ fun LibraryScreen(
                     onClearActivity = onClearActivity,
                 )
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -216,66 +265,99 @@ private fun HistoryTabContent(
     }
 
     state.history.forEach { entry ->
+        var menuOpen by remember { mutableStateOf(false) }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
             border = BorderStroke(1.dp, BasColors.Line),
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AnimationThumbnail(thumbnailPath = entry.thumbnailPath, size = 56.dp)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(entry.name, style = MaterialTheme.typography.titleSmall, color = BasColors.Text)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            StatusPill("${entry.width}×${entry.height}")
-                            StatusPill("${entry.fps} FPS", BasColors.Accent2)
-                            StatusPill(formatBytes(entry.sizeBytes), BasColors.Success)
-                            if (entry.hasAudio) StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
-                        }
-                    }
-                    IconButton(onClick = { onDelete(entry) }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                AnimationThumbnail(thumbnailPath = entry.thumbnailPath, size = 60.dp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        entry.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = BasColors.Text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StatusPill("${entry.width}×${entry.height}")
+                        StatusPill("${entry.fps} FPS", BasColors.Accent2)
+                        StatusPill(formatBytes(entry.sizeBytes), BasColors.Success)
+                        if (entry.hasAudio) StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
                     }
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Button(
+                    onClick = { onApply(entry) },
+                    enabled = state.moduleReady && !state.busyAction,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
                 ) {
-                    Button(
-                        onClick = { onApply(entry) },
-                        enabled = state.moduleReady && !state.busyAction,
-                        colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                    Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = BasColors.TextSoft)
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        containerColor = BasColors.SurfaceSoft,
                     ) {
-                        Text(stringResource(R.string.action_reapply))
-                    }
-                    OutlinedButton(
-                        onClick = { onPreview(entry) },
-                        enabled = state.moduleReady && !state.busyAction,
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_test))
-                    }
-                    OutlinedButton(onClick = { pendingPlaylistEntry = entry }) {
-                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_add_playlist))
-                    }
-                    OutlinedButton(onClick = { onUseNextBoot(entry.sha256, entry.name) }) {
-                        Text(stringResource(R.string.action_next_boot))
-                    }
-                    OutlinedButton(onClick = { onAddToQueue(entry.sha256, entry.name) }) {
-                        Icon(Icons.Rounded.Queue, contentDescription = null)
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_test), color = BasColors.Text) },
+                            leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                            enabled = state.moduleReady && !state.busyAction,
+                            onClick = {
+                                menuOpen = false
+                                onPreview(entry)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_add_playlist), color = BasColors.Text) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = BasColors.Accent) },
+                            onClick = {
+                                menuOpen = false
+                                pendingPlaylistEntry = entry
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_next_boot), color = BasColors.Text) },
+                            leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
+                            onClick = {
+                                menuOpen = false
+                                onUseNextBoot(entry.sha256, entry.name)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_add_queue), color = BasColors.Text) },
+                            leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
+                            onClick = {
+                                menuOpen = false
+                                onAddToQueue(entry.sha256, entry.name)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_discard), color = BasColors.Danger) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete(entry)
+                            },
+                        )
                     }
                 }
             }
@@ -479,57 +561,90 @@ private fun PlaylistsTabContent(
         )
     } else {
         items.forEach { item ->
+            var itemMenuOpen by remember { mutableStateOf(false) }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
                 border = BorderStroke(1.dp, BasColors.Line),
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        AnimationThumbnail(thumbnailPath = item.thumbnailPath, size = 52.dp)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(item.name, style = MaterialTheme.typography.titleSmall, color = BasColors.Text)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusPill("${item.width}×${item.height}")
-                                StatusPill("${item.fps} FPS", BasColors.Accent2)
-                                StatusPill(formatBytes(item.sizeBytes), BasColors.Success)
-                            }
-                        }
-                        IconButton(onClick = { onRemoveItem(item.id) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger)
+                    AnimationThumbnail(thumbnailPath = item.thumbnailPath, size = 56.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            item.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = BasColors.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            StatusPill("${item.width}×${item.height}")
+                            StatusPill("${item.fps} FPS", BasColors.Accent2)
+                            StatusPill(formatBytes(item.sizeBytes), BasColors.Success)
                         }
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Button(
+                        onClick = { onApplyItem(item) },
+                        enabled = state.moduleReady && !state.busyAction,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(34.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
                     ) {
-                        Button(
-                            onClick = { onApplyItem(item) },
-                            enabled = state.moduleReady && !state.busyAction,
-                            colors = ButtonDefaults.buttonColors(containerColor = BasColors.Accent, contentColor = BasColors.BgDeep),
+                        Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Box {
+                        IconButton(onClick = { itemMenuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = BasColors.TextSoft)
+                        }
+                        DropdownMenu(
+                            expanded = itemMenuOpen,
+                            onDismissRequest = { itemMenuOpen = false },
+                            containerColor = BasColors.SurfaceSoft,
                         ) {
-                            Text(stringResource(R.string.action_apply))
-                        }
-                        OutlinedButton(
-                            onClick = { onPreviewItem(item) },
-                            enabled = state.moduleReady && !state.busyAction,
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.action_test))
-                        }
-                        OutlinedButton(onClick = { onUseNextBoot(item.objectSha256, item.name) }) {
-                            Text(stringResource(R.string.action_next_boot))
-                        }
-                        OutlinedButton(onClick = { onAddToQueue(item.objectSha256, item.name) }) {
-                            Icon(Icons.Rounded.Queue, contentDescription = null)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_test), color = BasColors.Text) },
+                                leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = BasColors.Accent2) },
+                                enabled = state.moduleReady && !state.busyAction,
+                                onClick = {
+                                    itemMenuOpen = false
+                                    onPreviewItem(item)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_next_boot), color = BasColors.Text) },
+                                leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = BasColors.Warning) },
+                                onClick = {
+                                    itemMenuOpen = false
+                                    onUseNextBoot(item.objectSha256, item.name)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_add_queue), color = BasColors.Text) },
+                                leadingIcon = { Icon(Icons.Rounded.Queue, contentDescription = null, tint = BasColors.Success) },
+                                onClick = {
+                                    itemMenuOpen = false
+                                    onAddToQueue(item.objectSha256, item.name)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_discard), color = BasColors.Danger) },
+                                leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
+                                onClick = {
+                                    itemMenuOpen = false
+                                    onRemoveItem(item.id)
+                                },
+                            )
                         }
                     }
                 }

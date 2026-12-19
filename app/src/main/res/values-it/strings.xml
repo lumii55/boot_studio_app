@@ -28,6 +28,14 @@
     <string name="tool_layers">Livelli</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_parts">Parti</string>
+    <string name="tool_framing">Inquadra</string>
+    <string name="studio_export_action">Esporta</string>
+    <string name="studio_new_project_hero">Nuova animazione</string>
+    <string name="studio_hero_hint">Scegli un video, GIF, immagini o ZIP</string>
+    <string name="device_live_preview_short">Anteprima</string>
+    <string name="device_more_options">Modulo e strumenti</string>
+    <string name="device_logs_desc">Visualizza attività recente</string>
+    <string name="device_rescan_desc">Cerca di nuovo i percorsi</string>
     <string name="device_title">Dispositivo</string>
     <string name="device_quick_actions">Azioni telefono</string>
     <string name="action_request_root">Concedi accesso Root</string>

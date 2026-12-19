@@ -28,6 +28,14 @@
     <string name="tool_layers">レイヤー</string>
     <string name="tool_audio">音声</string>
     <string name="tool_parts">パート</string>
+    <string name="tool_framing">配置</string>
+    <string name="studio_export_action">書き出し</string>
+    <string name="studio_new_project_hero">新しいアニメーション</string>
+    <string name="studio_hero_hint">動画・GIF・画像・ZIPを選択</string>
+    <string name="device_live_preview_short">ライブテスト</string>
+    <string name="device_more_options">モジュールとツール</string>
+    <string name="device_logs_desc">最近のモジュールログを確認</string>
+    <string name="device_rescan_desc">起動パスを再検索</string>
     <string name="device_title">端末</string>
     <string name="device_quick_actions">端末アクション</string>
     <string name="action_request_root">Root権限を許可</string>

@@ -41,6 +41,14 @@
     <string name="tool_layers">Capas</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_parts">Partes</string>
+    <string name="tool_framing">Encuadre</string>
+    <string name="studio_export_action">Exportar</string>
+    <string name="studio_new_project_hero">Nueva animación</string>
+    <string name="studio_hero_hint">Elige un video, GIF, imágenes o ZIP</string>
+    <string name="device_live_preview_short">Probar en vivo</string>
+    <string name="device_more_options">Módulo y herramientas</string>
+    <string name="device_logs_desc">Ver actividad reciente del módulo</string>
+    <string name="device_rescan_desc">Buscar rutas de arranque de nuevo</string>
     <string name="audio_none">Ninguno</string>
     <string name="audio_from_video">Del video</string>
     <string name="audio_file">Archivo</string>

@@ -1,5 +1,10 @@
 package com.bootcreator.studio.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,18 +24,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +57,6 @@ import com.bootcreator.studio.ui.StudioViewModel
 import com.bootcreator.studio.ui.navigation.BasDestination
 import com.bootcreator.studio.ui.theme.BasColors
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BasShellScreen(
     appViewModel: BasAppViewModel = viewModel(),
@@ -64,6 +68,7 @@ fun BasShellScreen(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: BasDestination.STUDIO.route
     val snackbarHostState = remember { SnackbarHostState() }
+    val inActiveEditor = currentRoute == BasDestination.STUDIO.route && studioState.project.sources.isNotEmpty()
 
     LaunchedEffect(state.bannerMessage) {
         val msg = state.bannerMessage ?: return@LaunchedEffect
@@ -105,45 +110,48 @@ fun BasShellScreen(
     Scaffold(
         containerColor = BasColors.Bg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BasColors.Bg,
-                    titleContentColor = BasColors.Text,
-                ),
-            )
-        },
         bottomBar = {
-            NavigationBar(
-                containerColor = BasColors.Surface,
-                contentColor = BasColors.Text,
+            AnimatedVisibility(
+                visible = !inActiveEditor,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it },
             ) {
-                BasDestination.entries.forEach { dest ->
-                    NavigationBarItem(
-                        selected = currentRoute == dest.route,
-                        onClick = {
-                            navController.navigate(dest.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = dest.icon,
-                                contentDescription = stringResource(dest.labelRes),
+                Column {
+                    HorizontalDivider(color = BasColors.Line)
+                    NavigationBar(
+                        containerColor = BasColors.Surface,
+                        contentColor = BasColors.Text,
+                        tonalElevation = 0.dp,
+                    ) {
+                        BasDestination.entries.forEach { dest ->
+                            NavigationBarItem(
+                                selected = currentRoute == dest.route,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = dest.icon,
+                                        contentDescription = stringResource(dest.labelRes),
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = BasColors.Accent,
+                                    selectedTextColor = BasColors.Accent,
+                                    indicatorColor = BasColors.Accent.copy(alpha = 0.16f),
+                                    unselectedIconColor = BasColors.Muted,
+                                    unselectedTextColor = BasColors.Muted,
+                                ),
                             )
-                        },
-                        label = { Text(stringResource(dest.labelRes)) },
-                    )
+                        }
+                    }
                 }
             }
         },
@@ -151,13 +159,16 @@ fun BasShellScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .statusBarsPadding()
+                .padding(bottom = if (inActiveEditor) 0.dp else innerPadding.calculateBottomPadding()),
         ) {
-            ModuleSetupBanner(
-                state = state,
-                onInstallModule = appViewModel::installBundledModule,
-                onReboot = appViewModel::rebootDevice,
-            )
+            if (!inActiveEditor) {
+                ModuleSetupBanner(
+                    state = state,
+                    onInstallModule = appViewModel::installBundledModule,
+                    onReboot = appViewModel::rebootDevice,
+                )
+            }
             NavHost(
                 navController = navController,
                 startDestination = BasDestination.STUDIO.route,
@@ -170,6 +181,11 @@ fun BasShellScreen(
                         studioViewModel = studioViewModel,
                         onApplyBuiltZip = appViewModel::applyBuiltZipFile,
                         onTestBuiltZip = appViewModel::testBuiltZipFile,
+                        onPullFromPhone = {
+                            appViewModel.pullAnimationForStudio(preferStockBackup = false) { file, label ->
+                                studioViewModel.importLocalFile(file, label, replaceExisting = true)
+                            }
+                        },
                     )
                 }
                 composable(BasDestination.DEVICE.route) {

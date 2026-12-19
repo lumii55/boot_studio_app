@@ -28,6 +28,14 @@
     <string name="tool_layers">图层</string>
     <string name="tool_audio">音频</string>
     <string name="tool_parts">片段</string>
+    <string name="tool_framing">画面</string>
+    <string name="studio_export_action">导出</string>
+    <string name="studio_new_project_hero">新建动画</string>
+    <string name="studio_hero_hint">选择视频、GIF、图片或 ZIP</string>
+    <string name="device_live_preview_short">预览测试</string>
+    <string name="device_more_options">模块与工具</string>
+    <string name="device_logs_desc">查看最近模块日志</string>
+    <string name="device_rescan_desc">重新扫描开机动画路径</string>
     <string name="device_title">设备</string>
     <string name="device_quick_actions">手机操作</string>
     <string name="action_request_root">授予 Root 权限</string>

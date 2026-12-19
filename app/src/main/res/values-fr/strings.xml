@@ -28,6 +28,14 @@
     <string name="tool_layers">Calques</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_parts">Parties</string>
+    <string name="tool_framing">Cadrage</string>
+    <string name="studio_export_action">Exporter</string>
+    <string name="studio_new_project_hero">Nouvelle animation</string>
+    <string name="studio_hero_hint">Choisissez une vidéo, un GIF ou un ZIP</string>
+    <string name="device_live_preview_short">Aperçu</string>
+    <string name="device_more_options">Module et outils</string>
+    <string name="device_logs_desc">Voir l\'activité récente du module</string>
+    <string name="device_rescan_desc">Rechercher les chemins à nouveau</string>
     <string name="device_title">Appareil</string>
     <string name="device_quick_actions">Actions sur le téléphone</string>
     <string name="action_request_root">Accorder l\'accès Root</string>

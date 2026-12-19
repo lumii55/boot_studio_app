@@ -42,6 +42,9 @@
     <string name="studio_apply_phone">Apply to phone</string>
     <string name="studio_export_zip">Save .zip</string>
     <string name="studio_export_module">Flashable module</string>
+    <string name="studio_export_action">Export</string>
+    <string name="studio_new_project_hero">New animation</string>
+    <string name="studio_hero_hint">Pick a video, GIF, images or bootanimation.zip</string>
 
     <string name="timeline_fit">Fit</string>
     <string name="marker_loop_end">Loop End</string>
@@ -55,6 +58,11 @@
     <string name="tool_layers">Layers</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_parts">Parts</string>
+    <string name="tool_framing">Frame</string>
+    <string name="device_live_preview_short">Live test</string>
+    <string name="device_more_options">Module &amp; Tools</string>
+    <string name="device_logs_desc">View recent module activity</string>
+    <string name="device_rescan_desc">Search boot animation paths again</string>
     <string name="audio_none">None</string>
     <string name="audio_from_video">From video</string>
     <string name="audio_file">Audio file</string>

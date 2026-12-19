@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,25 +114,41 @@ fun StudioPreviewStage(
     val aspect = (outputWidth.toFloat() / outputHeight.coerceAtLeast(1).toFloat()).coerceIn(0.42f, 1.75f)
     val isVideo = activeSlice?.source?.type == SourceMediaType.VIDEO
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
-            .height(320.dp)
-            .aspectRatio(aspect)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.Black)
-            .border(1.dp, BasColors.Line, RoundedCornerShape(18.dp))
-            .pointerInput(selectedLayerId) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    val w = size.width.coerceAtLeast(1).toFloat()
-                    val h = size.height.coerceAtLeast(1).toFloat()
-                    onDragPreview(dragAmount.x / w, dragAmount.y / h)
-                }
-            },
+            .clip(RoundedCornerShape(26.dp))
+            .background(BasColors.Surface)
+            .border(
+                width = 1.5.dp,
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(
+                        BasColors.Accent.copy(alpha = 0.5f),
+                        BasColors.Line,
+                        BasColors.Accent2.copy(alpha = 0.45f),
+                    )
+                ),
+                shape = RoundedCornerShape(26.dp),
+            )
+            .padding(6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val boxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
-        val boxHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+        BoxWithConstraints(
+            modifier = Modifier
+                .aspectRatio(aspect, matchHeightConstraintsFirst = true)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.Black)
+                .pointerInput(selectedLayerId) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val w = size.width.coerceAtLeast(1).toFloat()
+                        val h = size.height.coerceAtLeast(1).toFloat()
+                        onDragPreview(dragAmount.x / w, dragAmount.y / h)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val boxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            val boxHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
 
         if (activeSlice != null && isVideo) {
             HardwareVideoSurface(
@@ -166,15 +181,33 @@ fun StudioPreviewStage(
             )
         }
 
-        val activeLayers = layers.filter {
-            it.visible && playheadSec >= it.startSec - 0.01f && playheadSec <= it.endSec + 0.01f
-        }
-        activeLayers.forEach { layer ->
-            PreviewLayerOverlay(
-                layer = layer,
-                selected = layer.id == selectedLayerId,
-                boxWidthPx = boxWidthPx,
-                boxHeightPx = boxHeightPx,
+            val activeLayers = layers.filter {
+                it.visible && playheadSec >= it.startSec - 0.01f && playheadSec <= it.endSec + 0.01f
+            }
+            activeLayers.forEach { layer ->
+                PreviewLayerOverlay(
+                    layer = layer,
+                    selected = layer.id == selectedLayerId,
+                    boxWidthPx = boxWidthPx,
+                    boxHeightPx = boxHeightPx,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+                    .size(width = 30.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.22f)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 5.dp)
+                    .size(width = 42.dp, height = 3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(BasColors.Accent.copy(alpha = 0.35f)),
             )
         }
     }

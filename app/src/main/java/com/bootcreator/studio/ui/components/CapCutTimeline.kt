@@ -74,10 +74,11 @@ fun CapCutTimeline(
     val latestPlayhead by rememberUpdatedState(playheadSec)
     val latestOnSeek by rememberUpdatedState(onSeekTo)
     val latestOnScrubStart by rememberUpdatedState(onScrubStart)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -92,16 +93,19 @@ fun CapCutTimeline(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { zoom = (zoom - 0.5f).coerceAtLeast(1.0f) },
-                    modifier = Modifier.width(32.dp).height(32.dp),
+                    modifier = Modifier.width(28.dp).height(28.dp),
                 ) {
                     Icon(Icons.Rounded.Remove, contentDescription = null, tint = BasColors.TextSoft)
                 }
-                TextButton(onClick = { zoom = 1.0f }) {
-                    Text(stringResource(R.string.timeline_fit), color = BasColors.TextSoft, fontSize = 12.sp)
+                TextButton(
+                    onClick = { zoom = 1.0f },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                ) {
+                    Text(stringResource(R.string.timeline_fit), color = BasColors.TextSoft, fontSize = 11.sp)
                 }
                 IconButton(
                     onClick = { zoom = (zoom + 0.5f).coerceAtMost(4.5f) },
-                    modifier = Modifier.width(32.dp).height(32.dp),
+                    modifier = Modifier.width(28.dp).height(28.dp),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, tint = BasColors.TextSoft)
                 }
@@ -111,7 +115,7 @@ fun CapCutTimeline(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(94.dp)
+                .height(82.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(BasColors.BgDeep)
                 .border(1.dp, BasColors.Line, RoundedCornerShape(14.dp)),
@@ -128,7 +132,10 @@ fun CapCutTimeline(
                     .fillMaxSize()
                     .pointerInput(safeDuration, stripWidthPx) {
                         detectHorizontalDragGestures(
-                            onDragStart = { latestOnScrubStart() },
+                            onDragStart = {
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                latestOnScrubStart()
+                            },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
                                 val deltaSec = -(dragAmount / stripWidthPx) * safeDuration
@@ -138,6 +145,7 @@ fun CapCutTimeline(
                     }
                     .pointerInput(safeDuration, stripWidthPx) {
                         detectTapGestures { offset ->
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             latestOnScrubStart()
                             val currentOffset = centerX - ((latestPlayhead / safeDuration).coerceIn(0f, 1f) * stripWidthPx)
                             val tappedFraction = ((offset.x - currentOffset) / stripWidthPx).coerceIn(0f, 1f)
@@ -302,7 +310,7 @@ fun CapCutTimeline(
             ) {
                 LegendDot("1 Intro", BasColors.Accent)
                 LegendDot("2 Loop", BasColors.Success)
-                LegendDot("3 Fim", BasColors.Warning)
+                LegendDot("3 ${stringResource(R.string.marker_loop_end)}", BasColors.Warning)
                 LegendDot("4 Outro", BasColors.Danger)
             }
         }

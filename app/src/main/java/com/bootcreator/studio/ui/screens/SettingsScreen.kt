@@ -1,7 +1,9 @@
 package com.bootcreator.studio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,24 +12,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,6 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.BuildConfig
@@ -66,10 +78,10 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -77,7 +89,7 @@ fun SettingsScreen(
             )
             Text(
                 text = stringResource(R.string.settings_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = BasColors.Muted,
             )
         }
@@ -89,16 +101,66 @@ fun SettingsScreen(
             onInstallModuleUpdate = onInstallModuleUpdate,
         )
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
+            border = BorderStroke(1.dp, BasColors.Line),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SectionHeaderRow(Icons.Rounded.Tune, stringResource(R.string.settings_preferences_title), BasColors.Accent2)
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_auto_check_title),
+                    subtitle = stringResource(R.string.settings_auto_check_desc),
+                    checked = state.settings.autoCheckUpdates,
+                    onCheckedChange = onAutoCheckChanged,
+                )
+                if (state.moduleStatus.rootGranted) {
+                    HorizontalDivider(color = BasColors.Line)
+                    SettingToggleRow(
+                        title = stringResource(R.string.settings_root_install_title),
+                        subtitle = stringResource(R.string.settings_root_install_desc),
+                        checked = state.settings.preferRootApkInstall,
+                        onCheckedChange = onRootApkInstallChanged,
+                    )
+                }
+                HorizontalDivider(color = BasColors.Line)
+                SectionHeaderRow(Icons.Rounded.Language, stringResource(R.string.settings_language_title), BasColors.Accent)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "" to stringResource(R.string.lang_system),
+                        "en" to "English",
+                        "pt-BR" to "Português",
+                        "es" to "Español",
+                        "fr" to "Français",
+                        "de" to "Deutsch",
+                        "it" to "Italiano",
+                        "ja" to "日本語",
+                        "zh-CN" to "简体中文",
+                    ).forEach { (tag, label) ->
+                        FilterChip(
+                            selected = state.settings.languageTag == tag,
+                            onClick = { onLanguageSelected(tag) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+
         val probe = state.deviceProbe
         if (probe != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
                 border = BorderStroke(1.dp, BasColors.Line),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
@@ -106,13 +168,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = stringResource(R.string.probe_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = BasColors.Text,
-                        )
-                        OutlinedButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null)
+                        SectionHeaderRow(Icons.Rounded.PhoneAndroid, stringResource(R.string.probe_title), BasColors.Accent)
+                        IconButton(onClick = onRefreshProbe, enabled = !state.busyAction) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = BasColors.Accent)
                         }
                     }
 
@@ -176,6 +234,7 @@ fun SettingsScreen(
                     }
 
                     if (probe.targets.isNotEmpty()) {
+                        HorizontalDivider(color = BasColors.Line)
                         Text(
                             text = stringResource(R.string.probe_targets_title),
                             style = MaterialTheme.typography.labelLarge,
@@ -192,30 +251,9 @@ fun SettingsScreen(
                             }
                         }
                     }
-                }
-            }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-                border = BorderStroke(1.dp, BasColors.Line),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = BasColors.Success)
-                        Text(
-                            text = stringResource(R.string.health_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = BasColors.Text,
-                        )
-                    }
+                    HorizontalDivider(color = BasColors.Line)
+                    SectionHeaderRow(Icons.Rounded.HealthAndSafety, stringResource(R.string.health_title), BasColors.Success)
                     if (probe.pathEnvStatus == "changed") {
                         Text(
                             text = stringResource(R.string.health_path_changed_warning),
@@ -258,62 +296,33 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
-            border = BorderStroke(1.dp, BasColors.Line),
+@Composable
+private fun SectionHeaderRow(
+    icon: ImageVector,
+    title: String,
+    tint: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_preferences_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Text,
-                )
-                SettingToggleRow(
-                    title = stringResource(R.string.settings_auto_check_title),
-                    subtitle = stringResource(R.string.settings_auto_check_desc),
-                    checked = state.settings.autoCheckUpdates,
-                    onCheckedChange = onAutoCheckChanged,
-                )
-                if (state.moduleStatus.rootGranted) {
-                    SettingToggleRow(
-                        title = stringResource(R.string.settings_root_install_title),
-                        subtitle = stringResource(R.string.settings_root_install_desc),
-                        checked = state.settings.preferRootApkInstall,
-                        onCheckedChange = onRootApkInstallChanged,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.settings_language_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = BasColors.TextSoft,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "" to stringResource(R.string.lang_system),
-                        "en" to "English",
-                        "pt-BR" to "Português",
-                        "es" to "Español",
-                        "fr" to "Français",
-                        "de" to "Deutsch",
-                        "it" to "Italiano",
-                        "ja" to "日本語",
-                        "zh-CN" to "简体中文",
-                    ).forEach { (tag, label) ->
-                        FilterChip(
-                            selected = state.settings.languageTag == tag,
-                            onClick = { onLanguageSelected(tag) },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-            }
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = BasColors.Text,
+        )
     }
 }
 
@@ -326,25 +335,15 @@ private fun UpdaterCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceRaised),
         border = BorderStroke(1.dp, BasColors.Line),
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = BasColors.Accent)
-                Text(
-                    text = stringResource(R.string.updater_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BasColors.Text,
-                )
-            }
+            SectionHeaderRow(Icons.Rounded.SystemUpdate, stringResource(R.string.updater_title), BasColors.Accent)
             Text(
                 text = stringResource(R.string.settings_offline_note),
                 style = MaterialTheme.typography.bodySmall,

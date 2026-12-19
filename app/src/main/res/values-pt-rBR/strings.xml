@@ -42,6 +42,9 @@
     <string name="studio_apply_phone">Aplicar no celular</string>
     <string name="studio_export_zip">Salvar .zip</string>
     <string name="studio_export_module">Módulo flashável</string>
+    <string name="studio_export_action">Exportar</string>
+    <string name="studio_new_project_hero">Nova animação</string>
+    <string name="studio_hero_hint">Escolha um vídeo, GIF, imagens ou bootanimation.zip</string>
 
     <string name="timeline_fit">Ajustar</string>
     <string name="marker_loop_end">Fim Loop</string>
@@ -55,6 +58,11 @@
     <string name="tool_layers">Camadas</string>
     <string name="tool_audio">Áudio</string>
     <string name="tool_parts">Partes</string>
+    <string name="tool_framing">Enquadrar</string>
+    <string name="device_live_preview_short">Testar na tela</string>
+    <string name="device_more_options">Módulo e Ferramentas</string>
+    <string name="device_logs_desc">Ver registros recentes do módulo</string>
+    <string name="device_rescan_desc">Procurar caminhos de boot novamente</string>
     <string name="audio_none">Sem som</string>
     <string name="audio_from_video">Do vídeo</string>
     <string name="audio_file">Arquivo de áudio</string>

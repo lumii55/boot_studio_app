@@ -28,6 +28,14 @@
     <string name="tool_layers">Ebenen</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_parts">Teile</string>
+    <string name="tool_framing">Rahmen</string>
+    <string name="studio_export_action">Exportieren</string>
+    <string name="studio_new_project_hero">Neue Animation</string>
+    <string name="studio_hero_hint">Video, GIF, Bilder oder ZIP wählen</string>
+    <string name="device_live_preview_short">Live-Test</string>
+    <string name="device_more_options">Modul &amp; Tools</string>
+    <string name="device_logs_desc">Letzte Modul-Aktivität ansehen</string>
+    <string name="device_rescan_desc">Boot-Pfade erneut suchen</string>
     <string name="device_title">Gerät</string>
     <string name="device_quick_actions">Geräteaktionen</string>
     <string name="action_request_root">Root-Zugriff erlauben</string>
