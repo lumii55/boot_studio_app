@@ -618,10 +618,12 @@ private fun ModuleStatusCard(
     onReboot: () -> Unit,
 ) {
     val status = state.moduleStatus
+    val isUpdateAvailable = status.installed && state.needsModuleSetup && !status.legacyDaemonDetected && !status.pendingReboot
     val accentColor = when {
         state.checkingRoot -> BasColors.Accent
         !status.rootGranted -> BasColors.Warning
         status.pendingReboot -> BasColors.Accent2
+        isUpdateAvailable -> BasColors.Accent
         state.needsModuleSetup -> BasColors.Warning
         else -> BasColors.Success
     }
@@ -658,6 +660,7 @@ private fun ModuleStatusCard(
                             imageVector = when {
                                 !status.rootGranted -> Icons.Rounded.Security
                                 status.pendingReboot -> Icons.Rounded.RestartAlt
+                                isUpdateAvailable -> Icons.Rounded.Download
                                 state.needsModuleSetup -> Icons.Rounded.Warning
                                 else -> Icons.Rounded.CheckCircle
                             },
@@ -674,6 +677,7 @@ private fun ModuleStatusCard(
                             !status.rootGranted -> stringResource(R.string.root_not_granted_title)
                             status.pendingReboot -> stringResource(R.string.module_pending_reboot_title)
                             status.legacyDaemonDetected -> stringResource(R.string.module_upgrade_legacy_title)
+                            isUpdateAvailable -> stringResource(R.string.module_update_available_title)
                             state.needsModuleSetup -> stringResource(R.string.module_not_installed_title)
                             else -> stringResource(R.string.module_ready_title)
                         },
@@ -686,6 +690,12 @@ private fun ModuleStatusCard(
                             !status.rootGranted -> stringResource(R.string.root_not_granted_desc)
                             status.pendingReboot -> stringResource(R.string.module_pending_reboot_desc)
                             status.legacyDaemonDetected -> stringResource(R.string.module_upgrade_legacy_desc)
+                            isUpdateAvailable -> stringResource(
+                                R.string.module_update_available_desc,
+                                status.installedVersion ?: "v2",
+                                status.rootManager.displayName,
+                                state.bundledVersionName,
+                            )
                             state.needsModuleSetup -> stringResource(
                                 R.string.module_not_installed_desc,
                                 status.rootManager.displayName,

@@ -21,8 +21,8 @@ android {
         applicationId = "com.bootcreator.studio"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20004
-        versionName = "2.0.0-alpha.5"
+        versionCode = 20005
+        versionName = "2.0.0-alpha.6"
 
         buildConfigField("String", "BUNDLED_MODULE_VERSION", "\"$bundledModuleVersion\"")
         buildConfigField("int", "BUNDLED_MODULE_VERSION_CODE", "$bundledModuleVersionCode")

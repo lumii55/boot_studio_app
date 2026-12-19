@@ -58,6 +58,11 @@
     <string name="action_request_root">Conceder acceso Root</string>
     <string name="action_install_module_now">Instalar módulo</string>
     <string name="action_update_module_now">Actualizar módulo</string>
+    <string name="action_update_short">Actualizar</string>
+    <string name="banner_module_update_title">Actualización del módulo</string>
+    <string name="banner_module_update_short">Actualiza de %1$s a %2$s</string>
+    <string name="module_update_available_title">Actualización del módulo disponible</string>
+    <string name="module_update_available_desc">Módulo %1$s activo vía %2$s. Actualiza a %3$s para las mejoras.</string>
     <string name="action_reboot_now">Reiniciar ahora</string>
     <string name="action_reboot_later">Más tarde</string>
     <string name="action_install_zip">Instalar bootanimation.zip</string>

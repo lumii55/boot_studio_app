@@ -1,4 +1,4 @@
-name: Android APK & Minimal Module CI
+name: Android APK & Module CI
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Build Module & Debug APK
+    name: Build Module & APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +28,7 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Package minimal root module
+      - name: Package root module
         run: ./gradlew packageModule
 
       - name: Run unit tests

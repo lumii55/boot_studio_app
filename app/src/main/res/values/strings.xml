@@ -79,6 +79,8 @@
     <string name="module_not_installed_desc">Root detected (%1$s). Install module %2$s to apply, preview, and rotate boot animations.</string>
     <string name="module_upgrade_legacy_title">Update BAS module</string>
     <string name="module_upgrade_legacy_desc">An older module version was found. Update now to keep your backup and current animation.</string>
+    <string name="module_update_available_title">Module update available</string>
+    <string name="module_update_available_desc">Module %1$s is active via %2$s. Update to %3$s to get the latest improvements.</string>
     <string name="module_pending_reboot_title">Reboot required</string>
     <string name="module_pending_reboot_desc">The module was installed. Reboot your phone to activate it.</string>
     <string name="module_ready_title">Module active</string>
@@ -86,6 +88,8 @@
 
     <string name="banner_module_setup_title">Install BAS module</string>
     <string name="banner_module_setup_short">Install %1$s to apply animations directly</string>
+    <string name="banner_module_update_title">Module update available</string>
+    <string name="banner_module_update_short">Update from %1$s to %2$s</string>
     <string name="banner_reboot_short">Reboot your phone to finish activation</string>
 
     <string name="reboot_dialog_title">Module installed!</string>
@@ -95,6 +99,7 @@
     <string name="action_install_module_now">Install Module</string>
     <string name="action_update_module_now">Update Module</string>
     <string name="action_install_short">Install</string>
+    <string name="action_update_short">Update</string>
     <string name="action_reboot_now">Reboot Now</string>
     <string name="action_reboot_later">Later</string>
     <string name="action_reboot_short">Reboot</string>

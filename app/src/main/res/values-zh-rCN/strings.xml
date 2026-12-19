@@ -41,6 +41,11 @@
     <string name="action_request_root">授予 Root 权限</string>
     <string name="action_install_module_now">安装模块</string>
     <string name="action_update_module_now">更新模块</string>
+    <string name="action_update_short">更新</string>
+    <string name="banner_module_update_title">模块有可用更新</string>
+    <string name="banner_module_update_short">从 %1$s 更新至 %2$s</string>
+    <string name="module_update_available_title">模块有新版本</string>
+    <string name="module_update_available_desc">模块 %1$s 已通过 %2$s 运行，可更新至 %3$s。</string>
     <string name="action_reboot_now">立即重启</string>
     <string name="action_reboot_later">稍后</string>
     <string name="action_install_zip">安装 bootanimation.zip</string>

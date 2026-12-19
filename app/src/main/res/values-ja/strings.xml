@@ -41,6 +41,11 @@
     <string name="action_request_root">Root権限を許可</string>
     <string name="action_install_module_now">モジュールを導入</string>
     <string name="action_update_module_now">モジュールを更新</string>
+    <string name="action_update_short">更新</string>
+    <string name="banner_module_update_title">モジュール更新あり</string>
+    <string name="banner_module_update_short">%1$s から %2$s へ更新</string>
+    <string name="module_update_available_title">モジュールの更新があります</string>
+    <string name="module_update_available_desc">%2$s で %1$s が動作中です。%3$s へ更新できます。</string>
     <string name="action_reboot_now">今すぐ再起動</string>
     <string name="action_reboot_later">後で</string>
     <string name="action_install_zip">bootanimation.zipを適用</string>

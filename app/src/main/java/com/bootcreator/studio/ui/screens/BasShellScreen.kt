@@ -288,6 +288,7 @@ private fun ModuleSetupBanner(
 ) {
     if (!state.needsModuleSetup && !state.moduleStatus.pendingReboot) return
     val pending = state.moduleStatus.pendingReboot
+    val isUpdate = state.moduleStatus.installed && !pending
 
     Card(
         modifier = Modifier
@@ -295,7 +296,14 @@ private fun ModuleSetupBanner(
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = BasColors.SurfaceSoft),
-        border = BorderStroke(1.dp, if (pending) BasColors.Accent2 else BasColors.Warning),
+        border = BorderStroke(
+            1.dp,
+            when {
+                pending -> BasColors.Accent2
+                isUpdate -> BasColors.Accent
+                else -> BasColors.Warning
+            },
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -306,19 +314,23 @@ private fun ModuleSetupBanner(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(
-                    text = if (pending) {
-                        stringResource(R.string.module_pending_reboot_title)
-                    } else {
-                        stringResource(R.string.banner_module_setup_title)
+                    text = when {
+                        pending -> stringResource(R.string.module_pending_reboot_title)
+                        isUpdate -> stringResource(R.string.banner_module_update_title)
+                        else -> stringResource(R.string.banner_module_setup_title)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     color = BasColors.Text,
                 )
                 Text(
-                    text = if (pending) {
-                        stringResource(R.string.banner_reboot_short)
-                    } else {
-                        stringResource(R.string.banner_module_setup_short, state.bundledVersionName)
+                    text = when {
+                        pending -> stringResource(R.string.banner_reboot_short)
+                        isUpdate -> stringResource(
+                            R.string.banner_module_update_short,
+                            state.moduleStatus.installedVersion ?: "v2",
+                            state.bundledVersionName,
+                        )
+                        else -> stringResource(R.string.banner_module_setup_short, state.bundledVersionName)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = BasColors.Muted,
@@ -338,10 +350,10 @@ private fun ModuleSetupBanner(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (pending) {
-                        stringResource(R.string.action_reboot_short)
-                    } else {
-                        stringResource(R.string.action_install_short)
+                    when {
+                        pending -> stringResource(R.string.action_reboot_short)
+                        isUpdate -> stringResource(R.string.action_update_short)
+                        else -> stringResource(R.string.action_install_short)
                     }
                 )
             }
