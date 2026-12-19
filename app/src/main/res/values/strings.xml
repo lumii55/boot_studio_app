@@ -285,4 +285,26 @@
     <string name="cd_color_rose">Rose</string>
     <string name="cd_color_lavender">Lavender</string>
     <string name="cd_color_black">Black</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_dynamic_color_title">Material You colors</string>
+    <string name="settings_dynamic_color_desc">Adapt app colors to your phone wallpaper on Android 12+.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_page1_title">Create boot animations on your phone</string>
+    <string name="onboarding_page1_desc">Turn videos, GIFs, or ZIP files into custom boot animations completely offline.</string>
+    <string name="onboarding_page1_bullet1">Set Intro, Loop, and Outro markers on the timeline</string>
+    <string name="onboarding_page1_bullet2">Adjust framing, resolution, text, and image overlays</string>
+    <string name="onboarding_page1_bullet3">Works offline — internet is only used for updates</string>
+    <string name="onboarding_page2_title">Apply and preview safely</string>
+    <string name="onboarding_page2_desc">Install the built-in module with root or export a ready ZIP to flash manually.</string>
+    <string name="onboarding_page2_bullet1">Watch a 15-second live preview right on your screen</string>
+    <string name="onboarding_page2_bullet2">Restore your original stock animation anytime</string>
+    <string name="onboarding_page2_bullet3">Rotate playlists automatically on every reboot</string>
+    <string name="onboarding_page3_title">Make it yours</string>
+    <string name="onboarding_page3_desc">Pick your preferred theme now. You can change it anytime in Settings.</string>
 </resources>

@@ -87,4 +87,26 @@
     <string name="msg_paths_rescanned">パスを再スキャンしました。</string>
     <string name="msg_restored_default">元のアニメーションに戻しました。</string>
     <string name="msg_cleanup_done">クリーンアップが完了しました。</string>
+    <string name="settings_appearance_title">外観</string>
+    <string name="settings_theme_title">テーマ</string>
+    <string name="theme_system">システム</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
+    <string name="settings_dynamic_color_title">Material You カラー</string>
+    <string name="settings_dynamic_color_desc">Android 12以降で壁紙の色に合わせてアプリの色を変更します。</string>
+    <string name="onboarding_skip">スキップ</string>
+    <string name="onboarding_next">次へ</string>
+    <string name="onboarding_start">はじめる</string>
+    <string name="onboarding_page1_title">スマホでブートアニメーションを作成</string>
+    <string name="onboarding_page1_desc">動画、GIF、ZIPからカスタムブートアニメーションを完全オフラインで作成できます。</string>
+    <string name="onboarding_page1_bullet1">タイムライン上でイントロ・ループ・アウトロを設定</string>
+    <string name="onboarding_page1_bullet2">トリミング、解像度、テキストや画像重ねを自由に調整</string>
+    <string name="onboarding_page1_bullet3">オフライン動作 — 通信はアップデート確認時のみ</string>
+    <string name="onboarding_page2_title">安全に適用してプレビュー</string>
+    <string name="onboarding_page2_desc">Root環境なら内蔵モジュールを1タップ導入。RootなしでもZIP書き出し可能。</string>
+    <string name="onboarding_page2_bullet1">実機画面で15秒間のライブプレビューを確認</string>
+    <string name="onboarding_page2_bullet2">いつでも純正の起動アニメーションに復元可能</string>
+    <string name="onboarding_page2_bullet3">再起動ごとにプレイリストを自動ローテーション</string>
+    <string name="onboarding_page3_title">自分好みにカスタマイズ</string>
+    <string name="onboarding_page3_desc">好みのテーマを選んでください。後から設定画面でいつでも変更できます。</string>
 </resources>

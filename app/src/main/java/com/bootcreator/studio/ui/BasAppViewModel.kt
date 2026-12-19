@@ -76,6 +76,7 @@ data class BasUiState(
     val deviceProbe: DeviceProbeReport? = null,
     val updateState: UpdateUiState = UpdateUiState.Idle,
     val settings: BasAppSettings = BasAppSettings(),
+    val settingsLoaded: Boolean = false,
     val stagedAnimation: StagedAnimationUi? = null,
     val previewActive: Boolean = false,
     val history: List<HistoryEntryEntity> = emptyList(),
@@ -113,7 +114,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             settingsRepository.settings.collect { prefs ->
-                _uiState.update { it.copy(settings = prefs) }
+                _uiState.update { it.copy(settings = prefs, settingsLoaded = true) }
             }
         }
         viewModelScope.launch {
@@ -939,6 +940,18 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setPreferRootApkInstall(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setPreferRootApkInstall(enabled) }
+    }
+
+    fun setThemeMode(mode: String) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch { settingsRepository.setOnboardingCompleted(true) }
     }
 
     fun setLanguage(tag: String) {

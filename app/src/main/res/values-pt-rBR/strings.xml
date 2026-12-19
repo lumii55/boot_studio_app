@@ -285,4 +285,26 @@
     <string name="cd_color_rose">Rosa</string>
     <string name="cd_color_lavender">Lilás</string>
     <string name="cd_color_black">Preto</string>
+    <string name="settings_appearance_title">Aparência</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="settings_dynamic_color_title">Cores Material You</string>
+    <string name="settings_dynamic_color_desc">Adapta as cores do app ao papel de parede no Android 12+.</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_next">Continuar</string>
+    <string name="onboarding_start">Começar</string>
+    <string name="onboarding_page1_title">Crie animações de boot no celular</string>
+    <string name="onboarding_page1_desc">Transforme vídeos, GIFs ou arquivos ZIP em animações personalizadas totalmente offline.</string>
+    <string name="onboarding_page1_bullet1">Marque Intro, Loop e Outro direto na linha do tempo</string>
+    <string name="onboarding_page1_bullet2">Ajuste enquadramento, resolução, textos e imagens</string>
+    <string name="onboarding_page1_bullet3">Funciona offline — internet só para atualizações</string>
+    <string name="onboarding_page2_title">Aplique e teste com segurança</string>
+    <string name="onboarding_page2_desc">Instale o módulo integrado com root ou exporte o ZIP pronto para usar como preferir.</string>
+    <string name="onboarding_page2_bullet1">Veja uma prévia ao vivo de 15 segundos na sua tela</string>
+    <string name="onboarding_page2_bullet2">Restaure a animação original do aparelho quando quiser</string>
+    <string name="onboarding_page2_bullet3">Alterne playlists automaticamente a cada reinicialização</string>
+    <string name="onboarding_page3_title">Deixe com a sua cara</string>
+    <string name="onboarding_page3_desc">Escolha o tema agora — você pode mudar quando quiser nas Configurações.</string>
 </resources>

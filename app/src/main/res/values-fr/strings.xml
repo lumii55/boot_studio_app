@@ -87,4 +87,26 @@
     <string name="msg_paths_rescanned">Chemins rescannés.</string>
     <string name="msg_restored_default">Animation d\'origine restaurée.</string>
     <string name="msg_cleanup_done">Nettoyage terminé.</string>
+    <string name="settings_appearance_title">Apparence</string>
+    <string name="settings_theme_title">Thème</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="settings_dynamic_color_title">Couleurs Material You</string>
+    <string name="settings_dynamic_color_desc">Adapte les couleurs de l’app à votre fond d’écran sur Android 12+.</string>
+    <string name="onboarding_skip">Ignorer</string>
+    <string name="onboarding_next">Continuer</string>
+    <string name="onboarding_start">Commencer</string>
+    <string name="onboarding_page1_title">Créez des animations de démarrage sur mobile</string>
+    <string name="onboarding_page1_desc">Transformez vidéos, GIFs ou ZIP en animations personnalisées hors ligne.</string>
+    <string name="onboarding_page1_bullet1">Placez les repères Intro, Boucle et Outro sur la timeline</string>
+    <string name="onboarding_page1_bullet2">Ajustez le cadrage, la résolution, le texte et les images</string>
+    <string name="onboarding_page1_bullet3">Fonctionne hors ligne — internet uniquement pour les mises à jour</string>
+    <string name="onboarding_page2_title">Appliquez et testez en toute sécurité</string>
+    <string name="onboarding_page2_desc">Installez le module intégré avec root ou exportez un ZIP prêt à l’emploi.</string>
+    <string name="onboarding_page2_bullet1">Lancez un aperçu en direct de 15 secondes sur votre écran</string>
+    <string name="onboarding_page2_bullet2">Restaurez l’animation d’origine à tout moment</string>
+    <string name="onboarding_page2_bullet3">Alternez vos playlists automatiquement à chaque redémarrage</string>
+    <string name="onboarding_page3_title">À votre image</string>
+    <string name="onboarding_page3_desc">Choisissez votre thème maintenant. Vous pourrez le changer dans les Paramètres.</string>
 </resources>

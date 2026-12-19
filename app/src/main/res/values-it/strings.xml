@@ -87,4 +87,26 @@
     <string name="msg_paths_rescanned">Percorsi riscansionati.</string>
     <string name="msg_restored_default">Animazione originale ripristinata.</string>
     <string name="msg_cleanup_done">Pulizia completata.</string>
+    <string name="settings_appearance_title">Aspetto</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Chiaro</string>
+    <string name="theme_dark">Scuro</string>
+    <string name="settings_dynamic_color_title">Colori Material You</string>
+    <string name="settings_dynamic_color_desc">Adatta i colori dell’app allo sfondo su Android 12+.</string>
+    <string name="onboarding_skip">Salta</string>
+    <string name="onboarding_next">Continua</string>
+    <string name="onboarding_start">Inizia</string>
+    <string name="onboarding_page1_title">Crea animazioni di avvio sul telefono</string>
+    <string name="onboarding_page1_desc">Trasforma video, GIF o file ZIP in animazioni personalizzate completamente offline.</string>
+    <string name="onboarding_page1_bullet1">Imposta i marcatori Intro, Loop e Outro sulla timeline</string>
+    <string name="onboarding_page1_bullet2">Regola inquadratura, risoluzione, testi e immagini</string>
+    <string name="onboarding_page1_bullet3">Funziona offline — internet serve solo per gli aggiornamenti</string>
+    <string name="onboarding_page2_title">Applica e prova in sicurezza</string>
+    <string name="onboarding_page2_desc">Installa il modulo integrato con root o esporta uno ZIP pronto all’uso.</string>
+    <string name="onboarding_page2_bullet1">Guarda un’anteprima dal vivo di 15 secondi sullo schermo</string>
+    <string name="onboarding_page2_bullet2">Ripristina l’animazione originale quando vuoi</string>
+    <string name="onboarding_page2_bullet3">Alterna le playlist automaticamente a ogni riavvio</string>
+    <string name="onboarding_page3_title">Rendilo tuo</string>
+    <string name="onboarding_page3_desc">Scegli il tuo tema adesso. Puoi cambiarlo in qualsiasi momento nelle Impostazioni.</string>
 </resources>

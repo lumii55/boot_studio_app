@@ -87,4 +87,26 @@
     <string name="msg_paths_rescanned">路径已重新扫描。</string>
     <string name="msg_restored_default">已恢复默认动画，重启生效。</string>
     <string name="msg_cleanup_done">安全清理完成。</string>
+    <string name="settings_appearance_title">外观</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="settings_dynamic_color_title">Material You 动态取色</string>
+    <string name="settings_dynamic_color_desc">在 Android 12+ 上根据壁纸自动调整应用配色。</string>
+    <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_next">继续</string>
+    <string name="onboarding_start">开始使用</string>
+    <string name="onboarding_page1_title">在手机上制作开机动画</string>
+    <string name="onboarding_page1_desc">完全离线将视频、GIF 或 ZIP 文件转换为自定义开机动画。</string>
+    <string name="onboarding_page1_bullet1">在时间轴上设置片头、循环和片尾标记</string>
+    <string name="onboarding_page1_bullet2">自由调整画面裁剪、分辨率、文字和图片叠加</string>
+    <string name="onboarding_page1_bullet3">离线运行 — 仅在检查更新时联网</string>
+    <string name="onboarding_page2_title">安全预览与应用</string>
+    <string name="onboarding_page2_desc">有 Root 可一键安装内置模块，无 Root 也可导出标准 ZIP 包。</string>
+    <string name="onboarding_page2_bullet1">在屏幕上直接运行 15 秒实时预览</string>
+    <string name="onboarding_page2_bullet2">随时一键恢复系统原厂开机动画</string>
+    <string name="onboarding_page2_bullet3">每次重启自动轮换播放列表中的动画</string>
+    <string name="onboarding_page3_title">按你喜好定制</string>
+    <string name="onboarding_page3_desc">现在选择你喜欢的主题，之后随时可在设置中更改。</string>
 </resources>

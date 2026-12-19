@@ -504,7 +504,7 @@ fun StudioScreen(
                         Icon(
                             imageVector = if (studioState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = null,
-                            tint = BasColors.BgDeep,
+                            tint = BasColors.OnAccent,
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -786,7 +786,7 @@ fun StudioScreen(
                                                                                     Icon(
                                                                                         Icons.Rounded.Check,
                                                                                         contentDescription = null,
-                                                                                        tint = if (argb == 0xFF000000.toInt()) Color.White else BasColors.BgDeep,
+                                                                                        tint = if (argb == 0xFF000000.toInt()) Color.White else Color(0xFF0A0F18),
                                                                                         modifier = Modifier.size(16.dp),
                                                                                     )
                                                                                 }
@@ -1068,7 +1068,7 @@ private fun StudioHomeView(
                         onDeleteRecent(target.id)
                         pendingDeleteRecent = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.BgDeep),
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.OnDanger),
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
@@ -1135,9 +1135,9 @@ private fun StudioHomeView(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                Color(0xFF10253D),
-                                Color(0xFF0E172B),
-                                Color(0xFF1A1E40),
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                MaterialTheme.colorScheme.secondaryContainer,
                             )
                         )
                     )
@@ -1162,19 +1162,19 @@ private fun StudioHomeView(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = null,
-                            tint = BasColors.BgDeep,
+                            tint = BasColors.OnAccent,
                             modifier = Modifier.size(34.dp),
                         )
                     }
                     Text(
                         text = stringResource(R.string.studio_new_project_hero),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
                         text = stringResource(R.string.studio_hero_hint),
                         style = MaterialTheme.typography.bodySmall,
-                        color = BasColors.TextSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

@@ -87,4 +87,26 @@
     <string name="msg_paths_rescanned">Pfade neu gescannt.</string>
     <string name="msg_restored_default">Original wiederhergestellt.</string>
     <string name="msg_cleanup_done">Bereinigung abgeschlossen.</string>
+    <string name="settings_appearance_title">Darstellung</string>
+    <string name="settings_theme_title">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="settings_dynamic_color_title">Material You-Farben</string>
+    <string name="settings_dynamic_color_desc">Passt die App-Farben ab Android 12 an dein Hintergrundbild an.</string>
+    <string name="onboarding_skip">Überspringen</string>
+    <string name="onboarding_next">Weiter</string>
+    <string name="onboarding_start">Loslegen</string>
+    <string name="onboarding_page1_title">Boot-Animationen direkt am Handy erstellen</string>
+    <string name="onboarding_page1_desc">Verwandle Videos, GIFs oder ZIP-Dateien komplett offline in eigene Boot-Animationen.</string>
+    <string name="onboarding_page1_bullet1">Intro-, Loop- und Outro-Marker direkt auf der Zeitleiste setzen</string>
+    <string name="onboarding_page1_bullet2">Zuschnitt, Auflösung, Text und Bild-Overlays anpassen</string>
+    <string name="onboarding_page1_bullet3">Funktioniert offline — Internet nur für Updates nötig</string>
+    <string name="onboarding_page2_title">Sicher anwenden und testen</string>
+    <string name="onboarding_page2_desc">Installiere das integrierte Modul mit Root oder exportiere eine fertige ZIP-Datei.</string>
+    <string name="onboarding_page2_bullet1">15-Sekunden-Live-Vorschau direkt auf dem Bildschirm</string>
+    <string name="onboarding_page2_bullet2">Original-Animation jederzeit wiederherstellen</string>
+    <string name="onboarding_page2_bullet3">Playlists automatisch bei jedem Neustart wechseln</string>
+    <string name="onboarding_page3_title">Mach es zu deinem</string>
+    <string name="onboarding_page3_desc">Wähle jetzt dein Design. Du kannst es jederzeit in den Einstellungen ändern.</string>
 </resources>

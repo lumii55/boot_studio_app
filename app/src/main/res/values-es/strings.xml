@@ -115,4 +115,26 @@
     <string name="msg_action_failed">No se pudo completar la acción.</string>
     <string name="msg_cleanup_done">Limpieza segura finalizada.</string>
     <string name="msg_apk_updated">App actualizada.</string>
+    <string name="settings_appearance_title">Apariencia</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="settings_dynamic_color_title">Colores Material You</string>
+    <string name="settings_dynamic_color_desc">Adapta los colores de la app a tu fondo de pantalla en Android 12+.</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_next">Continuar</string>
+    <string name="onboarding_start">Empezar</string>
+    <string name="onboarding_page1_title">Crea animaciones de arranque en tu móvil</string>
+    <string name="onboarding_page1_desc">Convierte videos, GIFs o archivos ZIP en animaciones personalizadas sin conexión.</string>
+    <string name="onboarding_page1_bullet1">Define marcadores de Intro, Bucle y Outro en la línea de tiempo</string>
+    <string name="onboarding_page1_bullet2">Ajusta encuadre, resolución, textos e imágenes superpuestas</string>
+    <string name="onboarding_page1_bullet3">Funciona sin conexión — internet solo para actualizaciones</string>
+    <string name="onboarding_page2_title">Aplica y prueba con seguridad</string>
+    <string name="onboarding_page2_desc">Instala el módulo integrado con root o exporta un ZIP listo para flashear.</string>
+    <string name="onboarding_page2_bullet1">Mira una vista previa en vivo de 15 segundos en tu pantalla</string>
+    <string name="onboarding_page2_bullet2">Restaura tu animación original en cualquier momento</string>
+    <string name="onboarding_page2_bullet3">Rota listas de reproducción automáticamente en cada reinicio</string>
+    <string name="onboarding_page3_title">Hazlo tuyo</string>
+    <string name="onboarding_page3_desc">Elige tu tema preferido ahora. Puedes cambiarlo cuando quieras en Ajustes.</string>
 </resources>

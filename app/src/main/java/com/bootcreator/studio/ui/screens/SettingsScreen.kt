@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
@@ -48,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bootcreator.studio.BuildConfig
 import com.bootcreator.studio.R
+import com.bootcreator.studio.core.data.BasAppSettings
 import com.bootcreator.studio.core.updater.ApkReleaseInfo
 import com.bootcreator.studio.core.updater.ModuleReleaseInfo
 import com.bootcreator.studio.ui.BasUiState
@@ -56,6 +58,7 @@ import com.bootcreator.studio.ui.components.StatusPill
 import com.bootcreator.studio.ui.components.formatKilobytes
 import com.bootcreator.studio.ui.theme.BasColors
 import com.bootcreator.studio.ui.theme.BasRadius
+import com.bootcreator.studio.ui.theme.isDynamicColorSupported
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,6 +69,8 @@ fun SettingsScreen(
     onInstallModuleUpdate: (ModuleReleaseInfo) -> Unit,
     onAutoCheckChanged: (Boolean) -> Unit,
     onRootApkInstallChanged: (Boolean) -> Unit,
+    onThemeModeSelected: (String) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit,
     onLanguageSelected: (String) -> Unit,
     onRefreshProbe: () -> Unit,
     onRunSafeMaintenance: () -> Unit,
@@ -97,6 +102,47 @@ fun SettingsScreen(
             onInstallApkUpdate = onInstallApkUpdate,
             onInstallModuleUpdate = onInstallModuleUpdate,
         )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(BasRadius.Lg),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SectionHeaderRow(Icons.Rounded.Palette, stringResource(R.string.settings_appearance_title), BasColors.Accent)
+                Text(
+                    text = stringResource(R.string.settings_theme_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BasColors.TextSoft,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        BasAppSettings.THEME_SYSTEM to stringResource(R.string.theme_system),
+                        BasAppSettings.THEME_LIGHT to stringResource(R.string.theme_light),
+                        BasAppSettings.THEME_DARK to stringResource(R.string.theme_dark),
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = state.settings.themeMode == mode,
+                            onClick = { onThemeModeSelected(mode) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                if (isDynamicColorSupported()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    SettingToggleRow(
+                        title = stringResource(R.string.settings_dynamic_color_title),
+                        subtitle = stringResource(R.string.settings_dynamic_color_desc),
+                        checked = state.settings.dynamicColor,
+                        onCheckedChange = onDynamicColorChanged,
+                    )
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -390,7 +436,7 @@ private fun UpdaterCard(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = BasColors.Accent,
-                                contentColor = BasColors.BgDeep,
+                                contentColor = BasColors.OnAccent,
                             ),
                         ) {
                             Icon(Icons.Rounded.CloudDownload, contentDescription = null)

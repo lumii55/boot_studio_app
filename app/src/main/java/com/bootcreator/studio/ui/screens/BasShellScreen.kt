@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +66,23 @@ fun BasShellScreen(
 ) {
     val state by appViewModel.uiState.collectAsStateWithLifecycle()
     val studioState by studioViewModel.uiState.collectAsStateWithLifecycle()
+
+    if (!state.settingsLoaded) {
+        Box(modifier = Modifier.fillMaxSize().background(BasColors.Bg))
+        return
+    }
+
+    if (!state.settings.onboardingCompleted) {
+        OnboardingScreen(
+            themeMode = state.settings.themeMode,
+            dynamicColor = state.settings.dynamicColor,
+            onThemeModeSelected = appViewModel::setThemeMode,
+            onDynamicColorChanged = appViewModel::setDynamicColor,
+            onFinish = appViewModel::completeOnboarding,
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: BasDestination.STUDIO.route
@@ -93,7 +112,7 @@ fun BasShellScreen(
                     onClick = appViewModel::rebootDevice,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BasColors.Accent,
-                        contentColor = BasColors.BgDeep,
+                        contentColor = BasColors.OnAccent,
                     ),
                 ) {
                     Text(stringResource(R.string.action_reboot_now))
@@ -269,6 +288,8 @@ fun BasShellScreen(
                         onInstallModuleUpdate = appViewModel::downloadAndFlashModule,
                         onAutoCheckChanged = appViewModel::setAutoCheckUpdates,
                         onRootApkInstallChanged = appViewModel::setPreferRootApkInstall,
+                        onThemeModeSelected = appViewModel::setThemeMode,
+                        onDynamicColorChanged = appViewModel::setDynamicColor,
                         onLanguageSelected = appViewModel::setLanguage,
                         onRefreshProbe = appViewModel::refreshProbe,
                         onRunSafeMaintenance = appViewModel::runSafeMaintenance,
@@ -341,7 +362,7 @@ private fun ModuleSetupBanner(
                 enabled = !state.busyAction,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (pending) BasColors.Accent2 else BasColors.Accent,
-                    contentColor = BasColors.BgDeep,
+                    contentColor = if (pending) BasColors.OnAccent2 else BasColors.OnAccent,
                 ),
             ) {
                 Icon(

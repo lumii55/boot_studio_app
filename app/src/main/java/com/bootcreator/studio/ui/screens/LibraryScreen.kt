@@ -221,7 +221,7 @@ private fun ConfirmDeleteDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.BgDeep),
+                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.OnDanger),
             ) {
                 Text(confirmLabel)
             }

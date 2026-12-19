@@ -131,7 +131,7 @@ fun DeviceScreen(
                         showRestoreConfirm = false
                         onRestoreDefault()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Warning, contentColor = BasColors.BgDeep),
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Warning, contentColor = BasColors.OnWarning),
                 ) {
                     Text(stringResource(R.string.action_restore))
                 }
@@ -390,7 +390,7 @@ fun DeviceScreen(
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = BasColors.Danger,
-                                            contentColor = BasColors.BgDeep,
+                                            contentColor = BasColors.OnDanger,
                                         ),
                                     ) {
                                         Icon(Icons.Rounded.Stop, contentDescription = null)
@@ -453,7 +453,7 @@ fun DeviceScreen(
                                 onClick = onStopPreview,
                                 enabled = !state.busyAction,
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.BgDeep),
+                                colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.OnDanger),
                             ) {
                                 Icon(Icons.Rounded.Stop, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))

@@ -19,6 +19,9 @@ class SettingsRepository(private val context: Context) {
             autoCheckUpdates = prefs[KEY_AUTO_CHECK_UPDATES] ?: false,
             preferRootApkInstall = prefs[KEY_PREFER_ROOT_APK_INSTALL] ?: false,
             languageTag = prefs[KEY_LANGUAGE_TAG] ?: "",
+            themeMode = prefs[KEY_THEME_MODE] ?: BasAppSettings.THEME_SYSTEM,
+            dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: true,
+            onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -34,9 +37,24 @@ class SettingsRepository(private val context: Context) {
         context.basSettingsDataStore.edit { it[KEY_LANGUAGE_TAG] = tag }
     }
 
+    suspend fun setThemeMode(mode: String) {
+        context.basSettingsDataStore.edit { it[KEY_THEME_MODE] = mode }
+    }
+
+    suspend fun setDynamicColor(enabled: Boolean) {
+        context.basSettingsDataStore.edit { it[KEY_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.basSettingsDataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
+    }
+
     companion object {
         private val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         private val KEY_PREFER_ROOT_APK_INSTALL = booleanPreferencesKey("prefer_root_apk_install")
         private val KEY_LANGUAGE_TAG = stringPreferencesKey("language_tag")
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 }

@@ -122,12 +122,22 @@ fun CapCutTimeline(
         }
 
         val scrubCd = stringResource(R.string.cd_timeline_scrub)
+        val accentColor = BasColors.Accent
+        val onAccentColor = BasColors.OnAccent
+        val successColor = BasColors.Success
+        val onSuccessColor = BasColors.OnSuccess
+        val warningColor = BasColors.Warning
+        val onWarningColor = BasColors.OnWarning
+        val dangerColor = BasColors.Danger
+        val onDangerColor = BasColors.OnDanger
+        val timelineBg = Color(0xFF0A0F18)
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(84.dp)
                 .clip(RoundedCornerShape(BasRadius.Md))
-                .background(BasColors.BgDeep)
+                .background(timelineBg)
                 .border(1.dp, BasColors.Line, RoundedCornerShape(BasRadius.Md))
                 .semantics {
                     contentDescription = scrubCd
@@ -197,7 +207,7 @@ fun CapCutTimeline(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(BasColors.SurfaceSoft),
+                                .background(Color(0xFF151F2D)),
                         )
                     }
 
@@ -223,31 +233,31 @@ fun CapCutTimeline(
 
                             if (f1 > f0) {
                                 drawRect(
-                                    color = BasColors.Accent.copy(alpha = 0.28f),
+                                    color = accentColor.copy(alpha = 0.28f),
                                     topLeft = Offset(f0 * w, h - 10f),
                                     size = Size((f1 - f0) * w, 10f),
                                 )
                             }
                             if (f2 > f1) {
                                 drawRect(
-                                    color = BasColors.Success.copy(alpha = 0.34f),
+                                    color = successColor.copy(alpha = 0.34f),
                                     topLeft = Offset(f1 * w, h - 10f),
                                     size = Size((f2 - f1) * w, 10f),
                                 )
                             }
                             if (f3 > f2) {
                                 drawRect(
-                                    color = BasColors.Danger.copy(alpha = 0.28f),
+                                    color = dangerColor.copy(alpha = 0.28f),
                                     topLeft = Offset(f2 * w, h - 10f),
                                     size = Size((f3 - f2) * w, 10f),
                                 )
                             }
 
                             val markerPins = listOf(
-                                Triple(f0, BasColors.Accent, "1"),
-                                Triple(f1, BasColors.Success, "2"),
-                                Triple(f2, BasColors.Warning, "3"),
-                                Triple(f3, BasColors.Danger, "4"),
+                                Triple(f0, accentColor, "1"),
+                                Triple(f1, successColor, "2"),
+                                Triple(f2, warningColor, "3"),
+                                Triple(f3, dangerColor, "4"),
                             )
                             markerPins.forEach { (frac, color, _) ->
                                 val mx = frac * w
@@ -269,12 +279,13 @@ fun CapCutTimeline(
 
                 if (showSimpleMarkers) {
                     val pins = listOf(
-                        Triple(markers.introStart, BasColors.Accent, "1"),
-                        Triple(markers.loopStart, BasColors.Success, "2"),
-                        Triple(markers.loopEnd, BasColors.Warning, "3"),
-                        Triple(markers.outroEnd, BasColors.Danger, "4"),
+                        Pair(markers.introStart, Triple(accentColor, onAccentColor, "1")),
+                        Pair(markers.loopStart, Triple(successColor, onSuccessColor, "2")),
+                        Pair(markers.loopEnd, Triple(warningColor, onWarningColor, "3")),
+                        Pair(markers.outroEnd, Triple(dangerColor, onDangerColor, "4")),
                     )
-                    pins.forEach { (sec, color, badge) ->
+                    pins.forEach { (sec, style) ->
+                        val (color, onColor, badge) = style
                         val frac = (sec / safeDuration).coerceIn(0f, 1f)
                         val pinX = stripOffsetPx + frac * stripWidthPx
                         if (pinX in -20f..(viewportWidthPx + 20f)) {
@@ -289,7 +300,7 @@ fun CapCutTimeline(
                             ) {
                                 Text(
                                     text = badge,
-                                    color = BasColors.BgDeep,
+                                    color = onColor,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
