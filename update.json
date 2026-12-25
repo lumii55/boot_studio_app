@@ -1,18 +1,18 @@
 {
   "schemaVersion": 2,
   "apk": {
-    "versionName": "2.0.0-alpha.1",
-    "versionCode": 20000,
-    "minModuleVersionCode": 200,
-    "apkUrl": "",
-    "sha256": "",
-    "changelog": "Initial v2 native APK architecture foundation."
+    "versionName": "2.0.0",
+    "versionCode": 20100,
+    "minModuleVersionCode": 203,
+    "apkUrl": "https://github.com/lumii55/boot_studio_module/releases/download/v2.0.0/BootAnimationStudio-v2.0.0.apk",
+    "sha256": "588f9b8c96f883c5d291cf4b11e1287da08060cd2bf55798d9b1bba38af6ab42",
+    "changelog": "Boot Animation Studio v2.0.0"
   },
   "module": {
-    "versionName": "v2.0.0-alpha.1",
-    "versionCode": 200,
-    "zipUrl": "",
-    "sha256": "",
-    "changelog": "Minimal zero-daemon systemless root module."
+    "versionName": "v2.0.0",
+    "versionCode": 203,
+    "zipUrl": "https://github.com/lumii55/boot_studio_module/releases/download/v2.0.0/bas_module.zip",
+    "sha256": "1abc62a47db0812d66c1062987f818442f6347650ad96b47c4e0eb3faef7e499",
+    "changelog": "Minimal zero-daemon module v2.0.0"
   }
 }
