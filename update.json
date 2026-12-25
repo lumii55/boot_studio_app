@@ -5,7 +5,7 @@
     "versionCode": 20100,
     "minModuleVersionCode": 203,
     "apkUrl": "https://github.com/lumii55/boot_studio_app/releases/download/v2.0.0/BootAnimationStudio-v2.0.0.apk",
-    "sha256": "588f9b8c96f883c5d291cf4b11e1287da08060cd2bf55798d9b1bba38af6ab42",
+    "sha256": "cf09cbc84ab44894d1ba738a940c6466723a0009283fd622484cf73b60563530",
     "changelog": "Boot Animation Studio v2.0.0"
   },
   "module": {
