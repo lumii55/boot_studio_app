@@ -65,8 +65,8 @@ class RootBridge {
 
     private fun detectRootManager(): RootManagerType {
         val res = Shell.cmd(
-            "if [ -x /data/adb/apd ] || [ -d /data/adb/ap ]; then echo APATCH; " +
-                "elif [ -x /data/adb/ksud ] || [ -d /data/adb/ksu ]; then echo KERNELSU; " +
+            "if [ -x /data/adb/apd ]; then echo APATCH; " +
+                "elif [ -x /data/adb/ksud ]; then echo KERNELSU; " +
                 "elif command -v magisk >/dev/null 2>&1 || [ -d /data/adb/magisk ]; then echo MAGISK; " +
                 "else echo UNKNOWN; fi"
         ).exec()
@@ -120,12 +120,13 @@ class RootBridge {
                     "else echo 'No supported root manager found'; exit 1; fi"
         }
 
-        val res = Shell.cmd(
-            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && chmod 644 ${shellQuote(staged)}",
-            stopLegacyCmd,
-            installCmd,
-        ).exec()
+        val combinedCmd =
+            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && " +
+                "chmod 644 ${shellQuote(staged)} && " +
+                "{ $stopLegacyCmd; true; } && " +
+                installCmd
 
+        val res = Shell.cmd(combinedCmd).exec()
         Shell.cmd("rm -f ${shellQuote(staged)}").exec()
 
         val combined = (res.out + res.err).joinToString("\n").trim()
@@ -145,10 +146,11 @@ class RootBridge {
         if (!zipFile.isFile) return@withContext RootCommandResult(false, "Animation ZIP not found")
         val staged = "/data/local/tmp/bas_inject_stage.zip"
         val envPrefix = if (silent) "BAS_SILENT_INJECT=1 " else ""
-        val res = Shell.cmd(
-            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && chmod 644 ${shellQuote(staged)}",
-            "${envPrefix}/system/bin/sh ${shellQuote("$MODULE_DIR/inject.sh")} ${shellQuote(staged)}",
-        ).exec()
+        val cmd =
+            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && " +
+                "chmod 644 ${shellQuote(staged)} && " +
+                "${envPrefix}/system/bin/sh ${shellQuote("$MODULE_DIR/inject.sh")} ${shellQuote(staged)}"
+        val res = Shell.cmd(cmd).exec()
         Shell.cmd("rm -f ${shellQuote(staged)}").exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
@@ -178,10 +180,11 @@ class RootBridge {
         if (!zipFile.isFile) return@withContext RootCommandResult(false, "Preview ZIP not found")
         val staged = "/data/local/tmp/bas_preview_stage.zip"
         val clamped = timeoutSeconds.coerceIn(3, 60)
-        val res = Shell.cmd(
-            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && chmod 644 ${shellQuote(staged)}",
-            "/system/bin/sh ${shellQuote("$MODULE_DIR/preview.sh")} start ${shellQuote(staged)} $clamped",
-        ).exec()
+        val cmd =
+            "cp -f ${shellQuote(zipFile.absolutePath)} ${shellQuote(staged)} && " +
+                "chmod 644 ${shellQuote(staged)} && " +
+                "/system/bin/sh ${shellQuote("$MODULE_DIR/preview.sh")} start ${shellQuote(staged)} $clamped"
+        val res = Shell.cmd(cmd).exec()
         Shell.cmd("rm -f ${shellQuote(staged)}").exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
@@ -212,16 +215,22 @@ class RootBridge {
     suspend fun pullAnimationTo(destination: File, preferStockBackup: Boolean): RootCommandResult = withContext(Dispatchers.IO) {
         val destParent = destination.parentFile
         if (destParent != null && !destParent.exists()) destParent.mkdirs()
+        val quotedDest = shellQuote(destination.absolutePath)
         val cmd = if (preferStockBackup) {
             "TARGET=\$(head -n 1 ${shellQuote("$MODULE_DIR/saved_paths.txt")} 2>/dev/null); " +
+                "[ -n \"\$TARGET\" ] || { echo 'No saved path found'; exit 1; }; " +
                 "SRC=${shellQuote("$MODULE_DIR/backup")}\"\$TARGET\"; " +
                 "if [ ! -f \"\$SRC\" ]; then SRC=\"\$TARGET\"; fi; " +
-                "cp -f \"\$SRC\" ${shellQuote(destination.absolutePath)} && chmod 644 ${shellQuote(destination.absolutePath)}"
+                "[ -f \"\$SRC\" ] || { echo 'Source animation not found'; exit 1; }; " +
+                "cp -f \"\$SRC\" $quotedDest && chmod 666 $quotedDest"
         } else {
             "TARGET=\$(head -n 1 ${shellQuote("$MODULE_DIR/saved_paths.txt")} 2>/dev/null); " +
-                "SRC=${shellQuote(MODULE_DIR)}\"\$TARGET\"; " +
+                "[ -n \"\$TARGET\" ] || { echo 'No saved path found'; exit 1; }; " +
+                "case \"\$TARGET\" in /product/*|/vendor/*|/system_ext/*|/odm/*) SRC=${shellQuote("$MODULE_DIR/system")}\"\$TARGET\" ;; *) SRC=${shellQuote(MODULE_DIR)}\"\$TARGET\" ;; esac; " +
+                "if [ ! -f \"\$SRC\" ]; then SRC=${shellQuote(MODULE_DIR)}\"\$TARGET\"; fi; " +
                 "if [ ! -f \"\$SRC\" ]; then SRC=\"\$TARGET\"; fi; " +
-                "cp -f \"\$SRC\" ${shellQuote(destination.absolutePath)} && chmod 644 ${shellQuote(destination.absolutePath)}"
+                "[ -f \"\$SRC\" ] || { echo 'Source animation not found'; exit 1; }; " +
+                "cp -f \"\$SRC\" $quotedDest && chmod 666 $quotedDest"
         }
         val res = Shell.cmd(cmd).exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
@@ -230,10 +239,11 @@ class RootBridge {
     suspend fun installApkAsRoot(apkFile: File): RootCommandResult = withContext(Dispatchers.IO) {
         if (!apkFile.isFile) return@withContext RootCommandResult(false, "APK file not found")
         val staged = "/data/local/tmp/bas_update.apk"
-        val res = Shell.cmd(
-            "cp -f ${shellQuote(apkFile.absolutePath)} ${shellQuote(staged)} && chmod 644 ${shellQuote(staged)}",
-            "pm install -r ${shellQuote(staged)}",
-        ).exec()
+        val cmd =
+            "cp -f ${shellQuote(apkFile.absolutePath)} ${shellQuote(staged)} && " +
+                "chmod 644 ${shellQuote(staged)} && " +
+                "pm install -r ${shellQuote(staged)}"
+        val res = Shell.cmd(cmd).exec()
         Shell.cmd("rm -f ${shellQuote(staged)}").exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
@@ -244,10 +254,10 @@ class RootBridge {
         if (safeSha.length != 64) return@withContext RootCommandResult(false, "Invalid object hash")
         val destDir = "$MODULE_DIR/objects"
         val destPath = "$destDir/$safeSha.zip"
-        val res = Shell.cmd(
-            "mkdir -p ${shellQuote(destDir)}",
-            "if [ ! -f ${shellQuote(destPath)} ]; then cp -f ${shellQuote(localZip.absolutePath)} ${shellQuote("$destPath.tmp")} && chmod 644 ${shellQuote("$destPath.tmp")} && mv -f ${shellQuote("$destPath.tmp")} ${shellQuote(destPath)}; fi",
-        ).exec()
+        val cmd =
+            "mkdir -p ${shellQuote(destDir)} && " +
+                "if [ ! -f ${shellQuote(destPath)} ]; then cp -f ${shellQuote(localZip.absolutePath)} ${shellQuote("$destPath.tmp")} && chmod 644 ${shellQuote("$destPath.tmp")} && mv -f ${shellQuote("$destPath.tmp")} ${shellQuote(destPath)}; fi"
+        val res = Shell.cmd(cmd).exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
 
@@ -287,7 +297,7 @@ class RootBridge {
         if (resetShuffleBag) {
             cmds += "rm -f ${shellQuote("$autoDir/shuffle_bag.tsv")}"
         }
-        val res = Shell.cmd(*cmds.toTypedArray()).exec()
+        val res = Shell.cmd(cmds.joinToString(" && ")).exec()
         RootCommandResult(res.isSuccess, (res.out + res.err).joinToString("\n").trim(), res.code)
     }
 

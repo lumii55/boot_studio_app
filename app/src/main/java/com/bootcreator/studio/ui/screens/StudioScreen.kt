@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Delete
@@ -68,6 +69,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Science
@@ -108,6 +111,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -126,16 +130,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bootcreator.studio.R
+import com.bootcreator.studio.core.archive.CompatibilityDiagnostic
 import com.bootcreator.studio.core.archive.DiagnosticSeverity
 import com.bootcreator.studio.core.data.CustomExportProfile
 import com.bootcreator.studio.core.data.SavedProjectEntity
+import com.bootcreator.studio.core.media.AudioFadeCurve
 import com.bootcreator.studio.core.media.CompositionLayerKind
+import com.bootcreator.studio.core.media.FrameCompositor
 import com.bootcreator.studio.core.media.FramingMode
 import com.bootcreator.studio.core.media.KeyframeEasing
 import com.bootcreator.studio.core.media.LayerFontFamily
 import com.bootcreator.studio.core.media.LayerTextAlign
 import com.bootcreator.studio.core.media.OutputImageFormat
 import com.bootcreator.studio.core.media.PartAudioMode
+import com.bootcreator.studio.core.media.SourceMediaType
 import com.bootcreator.studio.ui.AudioSection
 import com.bootcreator.studio.ui.BasUiState
 import com.bootcreator.studio.ui.MarkerSlot
@@ -178,10 +186,11 @@ fun StudioScreen(
     var showExportSheet by remember { mutableStateOf(false) }
     var showBootSimulator by remember { mutableStateOf(false) }
     var showAddTextDialog by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     var textDraft by remember { mutableStateOf("") }
     var pendingAudioSection by remember { mutableStateOf(AudioSection.LOOP) }
+    var pendingPartAudioId by remember { mutableStateOf<String?>(null) }
     val haptics = LocalHapticFeedback.current
-    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(appState.deviceProbe) {
         studioViewModel.updateDeviceHints(
@@ -199,7 +208,15 @@ fun StudioScreen(
     }
 
     val audioFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) studioViewModel.attachSectionAudioUri(pendingAudioSection, uri)
+        if (uri != null) {
+            val partId = pendingPartAudioId
+            if (partId != null) {
+                pendingPartAudioId = null
+                studioViewModel.attachPartAudioUri(partId, uri)
+            } else {
+                studioViewModel.attachSectionAudioUri(pendingAudioSection, uri)
+            }
+        }
     }
 
     val openProjectPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -232,19 +249,8 @@ fun StudioScreen(
                     value = textDraft,
                     onValueChange = { textDraft = it },
                     label = { Text(stringResource(R.string.studio_text_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            if (textDraft.isNotBlank()) {
-                                studioViewModel.addTextLayer(textDraft)
-                                textDraft = ""
-                                showAddTextDialog = false
-                            } else {
-                                focusManager.clearFocus()
-                            }
-                        }
-                    ),
+                    singleLine = false,
+                    maxLines = 3,
                 )
             },
             confirmButton = {
@@ -271,6 +277,35 @@ fun StudioScreen(
         )
     }
 
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.studio_exit_title), color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.studio_exit_desc), color = BasColors.TextSoft) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showExitConfirm = false
+                        activeTool = null
+                        studioViewModel.newProject()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(stringResource(R.string.studio_exit_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     val project = studioState.project
 
     if (project.sources.isEmpty()) {
@@ -290,7 +325,7 @@ fun StudioScreen(
         if (activeTool != null) {
             activeTool = null
         } else {
-            studioViewModel.newProject()
+            showExitConfirm = true
         }
     }
 
@@ -337,6 +372,13 @@ fun StudioScreen(
         }
     }
 
+    val activePartBg = remember(project.advancedPartsEnabled, project.parts, studioState.playheadSec) {
+        val activePart = if (project.advancedPartsEnabled) {
+            project.parts.firstOrNull { studioState.playheadSec in it.startSec..it.endSec }
+        } else null
+        Color(FrameCompositor.parseBackgroundHex(activePart?.backgroundHex))
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -358,7 +400,7 @@ fun StudioScreen(
                 IconButton(
                     onClick = {
                         activeTool = null
-                        studioViewModel.newProject()
+                        showExitConfirm = true
                     },
                 ) {
                     Icon(
@@ -472,6 +514,8 @@ fun StudioScreen(
                 onPlaybackTick = studioViewModel::onHardwarePlaybackTick,
                 onPlaybackEnded = studioViewModel::stopPlayback,
                 onDragPreview = studioViewModel::dragPreview,
+                backgroundColor = activePartBg,
+                onDragStart = studioViewModel::recordUndoCheckpoint,
             )
 
             Box(
@@ -498,7 +542,9 @@ fun StudioScreen(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(topStart = BasRadius.Lg, topEnd = BasRadius.Lg),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding(),
         ) {
             Column(
                 modifier = Modifier
@@ -601,7 +647,7 @@ fun StudioScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         CompactMarkerChip(
-                            label = "1 Intro",
+                            label = "1 ${stringResource(R.string.sim_phase_intro)}",
                             timeSec = m.introStart,
                             color = BasColors.Accent,
                             modifier = Modifier.weight(1f),
@@ -611,7 +657,7 @@ fun StudioScreen(
                             },
                         )
                         CompactMarkerChip(
-                            label = "2 Loop",
+                            label = "2 ${stringResource(R.string.sim_phase_loop)}",
                             timeSec = m.loopStart,
                             color = BasColors.Success,
                             modifier = Modifier.weight(1f),
@@ -631,7 +677,7 @@ fun StudioScreen(
                             },
                         )
                         CompactMarkerChip(
-                            label = "4 Outro",
+                            label = "4 ${stringResource(R.string.sim_phase_outro)}",
                             timeSec = m.outroEnd,
                             color = BasColors.Danger,
                             modifier = Modifier.weight(1f),
@@ -687,13 +733,19 @@ fun StudioScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 220.dp)
+                                    .heightIn(max = 260.dp)
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 when (currentTool) {
                                     EditorTool.SOURCES -> {
                                         project.sources.forEachIndexed { idx, src ->
+                                            val typeLabel = when (src.type) {
+                                                SourceMediaType.VIDEO -> stringResource(R.string.source_type_video)
+                                                SourceMediaType.GIF -> stringResource(R.string.source_type_gif)
+                                                SourceMediaType.IMAGE -> stringResource(R.string.source_type_image)
+                                                SourceMediaType.BOOTANIMATION_ZIP -> stringResource(R.string.source_type_zip)
+                                            }
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -711,7 +763,7 @@ fun StudioScreen(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
-                                                    MetaLine("${src.type.name} · ${src.width}×${src.height} · ${String.format(Locale.US, "%.1fs", src.durationSec)}")
+                                                    MetaLine("$typeLabel · ${src.width}×${src.height} · ${String.format(Locale.US, "%.1fs", src.durationSec)}")
                                                 }
                                                 IconButton(onClick = { studioViewModel.moveSource(idx, -1) }, enabled = idx > 0) {
                                                     Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up), modifier = Modifier.size(18.dp))
@@ -768,8 +820,9 @@ fun StudioScreen(
                                                 0xFF8EA3FF.toInt() to R.string.cd_color_lavender,
                                                 0xFF000000.toInt() to R.string.cd_color_black,
                                             )
-                                            project.layers.forEach { layer ->
+                                            project.layers.forEachIndexed { idx, layer ->
                                                 val isSelected = studioState.selectedLayerId == layer.id
+                                                var dragUndoCaptured by remember(layer.id) { mutableStateOf(false) }
                                                 Surface(
                                                     shape = RoundedCornerShape(BasRadius.Md),
                                                     color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
@@ -783,12 +836,32 @@ fun StudioScreen(
                                                             horizontalArrangement = Arrangement.SpaceBetween,
                                                             verticalAlignment = Alignment.CenterVertically,
                                                         ) {
-                                                            TextButton(onClick = { studioViewModel.selectLayer(if (isSelected) null else layer.id) }) {
+                                                            TextButton(
+                                                                onClick = { studioViewModel.selectLayer(if (isSelected) null else layer.id) },
+                                                                modifier = Modifier.weight(1f),
+                                                            ) {
                                                                 Icon(Icons.Rounded.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                                                                 Spacer(Modifier.width(6.dp))
-                                                                Text(if (layer.kind == CompositionLayerKind.TEXT) layer.text else layer.label)
+                                                                Text(
+                                                                    text = if (layer.kind == CompositionLayerKind.TEXT) layer.text else layer.label,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                    modifier = Modifier.weight(1f, fill = false),
+                                                                )
                                                             }
                                                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                IconButton(
+                                                                    onClick = { studioViewModel.moveLayer(layer.id, -1) },
+                                                                    enabled = idx > 0,
+                                                                ) {
+                                                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up), modifier = Modifier.size(18.dp))
+                                                                }
+                                                                IconButton(
+                                                                    onClick = { studioViewModel.moveLayer(layer.id, 1) },
+                                                                    enabled = idx < project.layers.lastIndex,
+                                                                ) {
+                                                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.cd_move_down), modifier = Modifier.size(18.dp))
+                                                                }
                                                                 Switch(
                                                                     checked = layer.visible,
                                                                     onCheckedChange = { studioViewModel.updateLayer(layer.copy(visible = it)) },
@@ -804,9 +877,8 @@ fun StudioScreen(
                                                                     value = layer.text,
                                                                     onValueChange = { studioViewModel.updateLayer(layer.copy(text = it, label = it.take(20))) },
                                                                     label = { Text(stringResource(R.string.studio_text_hint)) },
-                                                                    singleLine = true,
-                                                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                                                                    singleLine = false,
+                                                                    maxLines = 3,
                                                                     modifier = Modifier.fillMaxWidth(),
                                                                 )
                                                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -833,17 +905,34 @@ fun StudioScreen(
                                                                         label = { Icon(Icons.Rounded.FormatBold, contentDescription = stringResource(R.string.layer_bold), modifier = Modifier.size(18.dp)) },
                                                                     )
                                                                     listOf(
-                                                                        LayerTextAlign.LEFT to Icons.AutoMirrored.Rounded.FormatAlignLeft,
-                                                                        LayerTextAlign.CENTER to Icons.Rounded.FormatAlignCenter,
-                                                                        LayerTextAlign.RIGHT to Icons.AutoMirrored.Rounded.FormatAlignRight,
-                                                                    ).forEach { (align, alignIcon) ->
+                                                                        Triple(LayerTextAlign.LEFT, Icons.AutoMirrored.Rounded.FormatAlignLeft, R.string.cd_align_left),
+                                                                        Triple(LayerTextAlign.CENTER, Icons.Rounded.FormatAlignCenter, R.string.cd_align_center),
+                                                                        Triple(LayerTextAlign.RIGHT, Icons.AutoMirrored.Rounded.FormatAlignRight, R.string.cd_align_right),
+                                                                    ).forEach { (align, alignIcon, alignCdRes) ->
                                                                         FilterChip(
                                                                             selected = layer.textAlign == align,
                                                                             onClick = { studioViewModel.updateLayer(layer.copy(textAlign = align)) },
-                                                                            label = { Icon(alignIcon, contentDescription = align.name, modifier = Modifier.size(18.dp)) },
+                                                                            label = { Icon(alignIcon, contentDescription = stringResource(alignCdRes), modifier = Modifier.size(18.dp)) },
                                                                         )
                                                                     }
                                                                 }
+                                                                Text(
+                                                                    stringResource(R.string.layer_font_size_label, layer.fontSizeSp.roundToInt()),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = BasColors.Muted,
+                                                                )
+                                                                Slider(
+                                                                    value = layer.fontSizeSp.coerceIn(16f, 120f),
+                                                                    onValueChange = { size ->
+                                                                        if (!dragUndoCaptured) {
+                                                                            studioViewModel.recordUndoCheckpoint()
+                                                                            dragUndoCaptured = true
+                                                                        }
+                                                                        studioViewModel.updateLayer(layer.copy(fontSizeSp = size), recordUndo = false)
+                                                                    },
+                                                                    onValueChangeFinished = { dragUndoCaptured = false },
+                                                                    valueRange = 16f..120f,
+                                                                )
                                                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                                     palette.forEach { (argb, nameRes) ->
                                                                         val colorName = stringResource(nameRes)
@@ -893,8 +982,15 @@ fun StudioScreen(
                                                                 color = BasColors.Muted,
                                                             )
                                                             Slider(
-                                                                value = eval.scale,
-                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(scale = it)) },
+                                                                value = eval.scale.coerceIn(0.3f, 3.0f),
+                                                                onValueChange = {
+                                                                    if (!dragUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        dragUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updateLayerTransform(layer.id, scale = it)
+                                                                },
+                                                                onValueChangeFinished = { dragUndoCaptured = false },
                                                                 valueRange = 0.3f..3.0f,
                                                             )
                                                             Text(
@@ -903,9 +999,16 @@ fun StudioScreen(
                                                                 color = BasColors.Muted,
                                                             )
                                                             Slider(
-                                                                value = eval.rotationDeg,
-                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(rotationDeg = it)) },
-                                                                valueRange = -180f..180f,
+                                                                value = eval.rotationDeg.coerceIn(-360f, 360f),
+                                                                onValueChange = {
+                                                                    if (!dragUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        dragUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updateLayerTransform(layer.id, rotationDeg = it)
+                                                                },
+                                                                onValueChangeFinished = { dragUndoCaptured = false },
+                                                                valueRange = -360f..360f,
                                                             )
                                                             Text(
                                                                 stringResource(R.string.layer_opacity_label, (eval.opacity * 100).toInt()),
@@ -913,12 +1016,20 @@ fun StudioScreen(
                                                                 color = BasColors.Muted,
                                                             )
                                                             Slider(
-                                                                value = eval.opacity,
-                                                                onValueChange = { studioViewModel.updateLayer(layer.copy(opacity = it)) },
+                                                                value = eval.opacity.coerceIn(0f, 1f),
+                                                                onValueChange = {
+                                                                    if (!dragUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        dragUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updateLayerTransform(layer.id, opacity = it)
+                                                                },
+                                                                onValueChangeFinished = { dragUndoCaptured = false },
                                                                 valueRange = 0.0f..1.0f,
                                                             )
                                                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                                            val hasKfHere = layer.keyframes.any { abs(it.timeSec - studioState.playheadSec) <= 0.12f }
+                                                            val kfNear = layer.keyframes.firstOrNull { abs(it.timeSec - studioState.playheadSec) <= 0.12f }
+                                                            val hasKfHere = kfNear != null
                                                             Text(
                                                                 text = stringResource(R.string.layer_keyframes_header, layer.keyframes.size),
                                                                 style = MaterialTheme.typography.labelLarge,
@@ -949,6 +1060,28 @@ fun StudioScreen(
                                                                     }
                                                                     TextButton(onClick = { studioViewModel.clearLayerKeyframes(layer.id) }) {
                                                                         Text(stringResource(R.string.action_clear), color = BasColors.Danger)
+                                                                    }
+                                                                }
+                                                            }
+                                                            if (layer.keyframes.isNotEmpty()) {
+                                                                val activeEasing = kfNear?.easing ?: KeyframeEasing.EASE_IN_OUT
+                                                                Text(
+                                                                    text = stringResource(R.string.layer_easing_label),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = BasColors.Muted,
+                                                                )
+                                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                    listOf(
+                                                                        KeyframeEasing.LINEAR to R.string.easing_linear,
+                                                                        KeyframeEasing.EASE_IN to R.string.easing_in,
+                                                                        KeyframeEasing.EASE_OUT to R.string.easing_out,
+                                                                        KeyframeEasing.EASE_IN_OUT to R.string.easing_in_out,
+                                                                    ).forEach { (easing, easingRes) ->
+                                                                        FilterChip(
+                                                                            selected = activeEasing == easing,
+                                                                            onClick = { studioViewModel.setKeyframeEasingAtPlayhead(layer.id, easing) },
+                                                                            label = { Text(stringResource(easingRes)) },
+                                                                        )
                                                                     }
                                                                 }
                                                             }
@@ -1012,14 +1145,53 @@ fun StudioScreen(
                                             Switch(checked = project.audio.enabled, onCheckedChange = studioViewModel::setAudioEnabled)
                                         }
                                         if (project.audio.enabled) {
-                                            listOf(
-                                                Triple(AudioSection.INTRO, "Intro", Triple(project.audio.introMode, project.audio.introFadeInSec, project.audio.introFadeOutSec)),
-                                                Triple(AudioSection.LOOP, "Loop", Triple(project.audio.loopMode, project.audio.loopFadeInSec, project.audio.loopFadeOutSec)),
-                                                Triple(AudioSection.OUTRO, "Outro", Triple(project.audio.outroMode, project.audio.outroFadeInSec, project.audio.outroFadeOutSec)),
-                                            ).forEach { (section, label, cfg) ->
-                                                val (mode, fadeInSec, fadeOutSec) = cfg
+                                            val audioSections = listOf(
+                                                AudioSection.INTRO to R.string.sim_phase_intro,
+                                                AudioSection.LOOP to R.string.sim_phase_loop,
+                                                AudioSection.OUTRO to R.string.sim_phase_outro,
+                                            )
+                                            audioSections.forEach { (section, labelRes) ->
+                                                val mode = when (section) {
+                                                    AudioSection.INTRO -> project.audio.introMode
+                                                    AudioSection.LOOP -> project.audio.loopMode
+                                                    AudioSection.OUTRO -> project.audio.outroMode
+                                                }
+                                                val fadeInSec = when (section) {
+                                                    AudioSection.INTRO -> project.audio.introFadeInSec
+                                                    AudioSection.LOOP -> project.audio.loopFadeInSec
+                                                    AudioSection.OUTRO -> project.audio.outroFadeInSec
+                                                }
+                                                val fadeOutSec = when (section) {
+                                                    AudioSection.INTRO -> project.audio.introFadeOutSec
+                                                    AudioSection.LOOP -> project.audio.loopFadeOutSec
+                                                    AudioSection.OUTRO -> project.audio.outroFadeOutSec
+                                                }
+                                                val fadeCurve = when (section) {
+                                                    AudioSection.INTRO -> project.audio.introFadeCurve
+                                                    AudioSection.LOOP -> project.audio.loopFadeCurve
+                                                    AudioSection.OUTRO -> project.audio.outroFadeCurve
+                                                }
+                                                val gainDb = when (section) {
+                                                    AudioSection.INTRO -> project.audio.introGainDb
+                                                    AudioSection.LOOP -> project.audio.loopGainDb
+                                                    AudioSection.OUTRO -> project.audio.outroGainDb
+                                                }
+                                                var audioUndoCaptured by remember(section) { mutableStateOf(false) }
                                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    Text(label, style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge, color = BasColors.TextSoft)
+                                                        if (mode != PartAudioMode.NONE) {
+                                                            TextButton(onClick = { studioViewModel.resetSectionAudio(section) }) {
+                                                                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                                Spacer(Modifier.width(4.dp))
+                                                                Text(stringResource(R.string.audio_reset))
+                                                            }
+                                                        }
+                                                    }
                                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         FilterChip(
                                                             selected = mode == PartAudioMode.NONE,
@@ -1034,6 +1206,7 @@ fun StudioScreen(
                                                         FilterChip(
                                                             selected = mode == PartAudioMode.FILE,
                                                             onClick = {
+                                                                pendingPartAudioId = null
                                                                 pendingAudioSection = section
                                                                 audioFilePicker.launch(arrayOf("audio/*"))
                                                             },
@@ -1051,9 +1224,16 @@ fun StudioScreen(
                                                             color = BasColors.Muted,
                                                         )
                                                         Slider(
-                                                            value = fadeInSec,
-                                                            onValueChange = { studioViewModel.setSectionAudioFade(section, fadeInSec = it) },
-                                                            valueRange = 0f..2f,
+                                                            value = fadeInSec.coerceIn(0f, 3f),
+                                                            onValueChange = {
+                                                                if (!audioUndoCaptured) {
+                                                                    studioViewModel.recordUndoCheckpoint()
+                                                                    audioUndoCaptured = true
+                                                                }
+                                                                studioViewModel.setSectionAudioFade(section, fadeInSec = it)
+                                                            },
+                                                            onValueChangeFinished = { audioUndoCaptured = false },
+                                                            valueRange = 0f..3f,
                                                         )
                                                         Text(
                                                             text = stringResource(R.string.audio_fade_out_label, String.format(Locale.US, "%.1fs", fadeOutSec)),
@@ -1061,9 +1241,52 @@ fun StudioScreen(
                                                             color = BasColors.Muted,
                                                         )
                                                         Slider(
-                                                            value = fadeOutSec,
-                                                            onValueChange = { studioViewModel.setSectionAudioFade(section, fadeOutSec = it) },
-                                                            valueRange = 0f..2f,
+                                                            value = fadeOutSec.coerceIn(0f, 3f),
+                                                            onValueChange = {
+                                                                if (!audioUndoCaptured) {
+                                                                    studioViewModel.recordUndoCheckpoint()
+                                                                    audioUndoCaptured = true
+                                                                }
+                                                                studioViewModel.setSectionAudioFade(section, fadeOutSec = it)
+                                                            },
+                                                            onValueChangeFinished = { audioUndoCaptured = false },
+                                                            valueRange = 0f..3f,
+                                                        )
+                                                        Text(
+                                                            text = stringResource(R.string.audio_fade_curve_label),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            listOf(
+                                                                AudioFadeCurve.LINEAR to R.string.fade_curve_linear,
+                                                                AudioFadeCurve.SMOOTH to R.string.fade_curve_smooth,
+                                                                AudioFadeCurve.EXPONENTIAL to R.string.fade_curve_exp,
+                                                            ).forEach { (curve, curveRes) ->
+                                                                FilterChip(
+                                                                    selected = fadeCurve == curve,
+                                                                    onClick = { studioViewModel.setSectionAudioFadeCurve(section, curve) },
+                                                                    label = { Text(stringResource(curveRes)) },
+                                                                )
+                                                            }
+                                                        }
+                                                        val gainStr = if (abs(gainDb) < 0.5f) "0" else String.format(Locale.US, "%+.0f", gainDb)
+                                                        Text(
+                                                            text = stringResource(R.string.audio_gain_label, gainStr),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        Slider(
+                                                            value = gainDb.coerceIn(-24f, 12f),
+                                                            onValueChange = {
+                                                                if (!audioUndoCaptured) {
+                                                                    studioViewModel.recordUndoCheckpoint()
+                                                                    audioUndoCaptured = true
+                                                                }
+                                                                studioViewModel.setSectionAudioGain(section, it)
+                                                            },
+                                                            onValueChangeFinished = { audioUndoCaptured = false },
+                                                            valueRange = -24f..12f,
                                                         )
                                                     }
                                                 }
@@ -1084,7 +1307,17 @@ fun StudioScreen(
                                             )
                                         }
                                         if (project.advancedPartsEnabled) {
-                                            project.parts.forEach { part ->
+                                            val bgSwatches = listOf<Pair<String?, Int?>>(
+                                                null to R.string.part_bg_default,
+                                                "#000000" to R.string.cd_color_black,
+                                                "#FFFFFF" to R.string.cd_color_white,
+                                                "#0A0F18" to null,
+                                                "#181A20" to null,
+                                                "#2A0D18" to null,
+                                                "#0D1B2A" to null,
+                                            )
+                                            project.parts.forEachIndexed { idx, part ->
+                                                var partUndoCaptured by remember(part.id) { mutableStateOf(false) }
                                                 Surface(
                                                     shape = RoundedCornerShape(BasRadius.Md),
                                                     color = MaterialTheme.colorScheme.surface,
@@ -1098,22 +1331,37 @@ fun StudioScreen(
                                                             horizontalArrangement = Arrangement.SpaceBetween,
                                                             verticalAlignment = Alignment.CenterVertically,
                                                         ) {
-                                                            Text(part.folder, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
-                                                            IconButton(onClick = { studioViewModel.removePart(part.id) }) {
-                                                                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger, modifier = Modifier.size(18.dp))
+                                                            Text(
+                                                                part.folder,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                modifier = Modifier.weight(1f),
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                IconButton(
+                                                                    onClick = { studioViewModel.movePart(idx, -1) },
+                                                                    enabled = idx > 0,
+                                                                ) {
+                                                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up), modifier = Modifier.size(18.dp))
+                                                                }
+                                                                IconButton(
+                                                                    onClick = { studioViewModel.movePart(idx, 1) },
+                                                                    enabled = idx < project.parts.lastIndex,
+                                                                ) {
+                                                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.cd_move_down), modifier = Modifier.size(18.dp))
+                                                                }
+                                                                IconButton(onClick = { studioViewModel.duplicatePart(idx) }) {
+                                                                    Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.cd_duplicate), modifier = Modifier.size(18.dp))
+                                                                }
+                                                                IconButton(onClick = { studioViewModel.removePart(part.id) }) {
+                                                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger, modifier = Modifier.size(18.dp))
+                                                                }
                                                             }
                                                         }
+
                                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                            FilterChip(
-                                                                selected = part.count == 0,
-                                                                onClick = { studioViewModel.updatePart(part.copy(count = 0)) },
-                                                                label = { Text("Loop ∞") },
-                                                            )
-                                                            FilterChip(
-                                                                selected = part.count == 1,
-                                                                onClick = { studioViewModel.updatePart(part.copy(count = 1)) },
-                                                                label = { Text("1x") },
-                                                            )
                                                             FilterChip(
                                                                 selected = part.type == "p",
                                                                 onClick = { studioViewModel.updatePart(part.copy(type = "p")) },
@@ -1124,12 +1372,213 @@ fun StudioScreen(
                                                                 onClick = { studioViewModel.updatePart(part.copy(type = "c")) },
                                                                 label = { Text(stringResource(R.string.part_type_complete)) },
                                                             )
-                                                            FilterChip(
-                                                                selected = part.pause > 0,
-                                                                onClick = { studioViewModel.updatePart(part.copy(pause = if (part.pause == 0) 15 else 0)) },
-                                                                label = { Text(if (part.pause > 0) "+${part.pause}f" else "0f") },
+                                                        }
+
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        ) {
+                                                            CompactStepper(
+                                                                label = stringResource(R.string.part_repeat_label),
+                                                                valueText = if (part.count == 0) "∞" else "${part.count}x",
+                                                                canDecrease = part.count > 0,
+                                                                canIncrease = part.count < 99,
+                                                                onDecrease = { studioViewModel.updatePart(part.copy(count = (part.count - 1).coerceAtLeast(0))) },
+                                                                onIncrease = { studioViewModel.updatePart(part.copy(count = (part.count + 1).coerceAtMost(99))) },
+                                                                modifier = Modifier.weight(1f),
+                                                            )
+                                                            CompactStepper(
+                                                                label = stringResource(R.string.part_pause_label),
+                                                                valueText = "${part.pause}f",
+                                                                canDecrease = part.pause > 0,
+                                                                canIncrease = part.pause < 300,
+                                                                onDecrease = { studioViewModel.updatePart(part.copy(pause = (part.pause - 5).coerceAtLeast(0))) },
+                                                                onIncrease = { studioViewModel.updatePart(part.copy(pause = (part.pause + 5).coerceAtMost(300))) },
+                                                                modifier = Modifier.weight(1f),
                                                             )
                                                         }
+
+                                                        if (project.sources.size > 1) {
+                                                            Text(
+                                                                text = stringResource(R.string.part_source_label),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = BasColors.Muted,
+                                                            )
+                                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                FilterChip(
+                                                                    selected = part.sourceId == null,
+                                                                    onClick = { studioViewModel.updatePart(part.copy(sourceId = null)) },
+                                                                    label = { Text(stringResource(R.string.part_source_all)) },
+                                                                )
+                                                                project.sources.forEachIndexed { sIdx, src ->
+                                                                    FilterChip(
+                                                                        selected = part.sourceId == src.id,
+                                                                        onClick = { studioViewModel.updatePart(part.copy(sourceId = src.id)) },
+                                                                        label = {
+                                                                            Text(
+                                                                                "${sIdx + 1}. ${src.name}",
+                                                                                maxLines = 1,
+                                                                                overflow = TextOverflow.Ellipsis,
+                                                                            )
+                                                                        },
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Text(
+                                                            text = stringResource(R.string.part_bg_label),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            bgSwatches.forEach { (hex, labelRes) ->
+                                                                val chosen = part.backgroundHex?.equals(hex, ignoreCase = true) == true || (hex == null && part.backgroundHex.isNullOrBlank())
+                                                                if (hex == null) {
+                                                                    FilterChip(
+                                                                        selected = chosen,
+                                                                        onClick = { studioViewModel.updatePart(part.copy(backgroundHex = null)) },
+                                                                        label = { Text(stringResource(R.string.part_bg_default)) },
+                                                                    )
+                                                                } else {
+                                                                    val parsedInt = FrameCompositor.parseBackgroundHex(hex)
+                                                                    val bgCd = if (labelRes != null) stringResource(labelRes) else hex
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .size(36.dp)
+                                                                            .clip(CircleShape)
+                                                                            .semantics {
+                                                                                contentDescription = bgCd
+                                                                                selected = chosen
+                                                                            }
+                                                                            .clickable(role = Role.Button) {
+                                                                                studioViewModel.updatePart(part.copy(backgroundHex = hex))
+                                                                            },
+                                                                        contentAlignment = Alignment.Center,
+                                                                    ) {
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(26.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(Color(parsedInt))
+                                                                                .border(
+                                                                                    width = if (chosen) 2.dp else 1.dp,
+                                                                                    color = if (chosen) BasColors.Accent else BasColors.Line,
+                                                                                    shape = CircleShape,
+                                                                                ),
+                                                                            contentAlignment = Alignment.Center,
+                                                                        ) {
+                                                                            if (chosen) {
+                                                                                Icon(
+                                                                                    Icons.Rounded.Check,
+                                                                                    contentDescription = null,
+                                                                                    tint = if (hex.equals("#FFFFFF", ignoreCase = true)) Color(0xFF0A0F18) else Color.White,
+                                                                                    modifier = Modifier.size(14.dp),
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Text(
+                                                            text = stringResource(R.string.part_audio_label),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = BasColors.Muted,
+                                                        )
+                                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            FilterChip(
+                                                                selected = part.audioMode == PartAudioMode.NONE,
+                                                                onClick = { studioViewModel.updatePart(part.copy(audioMode = PartAudioMode.NONE)) },
+                                                                label = { Text(stringResource(R.string.audio_none)) },
+                                                            )
+                                                            FilterChip(
+                                                                selected = part.audioMode == PartAudioMode.VIDEO,
+                                                                onClick = { studioViewModel.updatePart(part.copy(audioMode = PartAudioMode.VIDEO)) },
+                                                                label = { Text(stringResource(R.string.audio_from_video)) },
+                                                            )
+                                                            FilterChip(
+                                                                selected = part.audioMode == PartAudioMode.FILE,
+                                                                onClick = {
+                                                                    pendingPartAudioId = part.id
+                                                                    audioFilePicker.launch(arrayOf("audio/*"))
+                                                                },
+                                                                label = {
+                                                                    Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                                    Spacer(Modifier.width(4.dp))
+                                                                    Text(stringResource(R.string.audio_file))
+                                                                },
+                                                            )
+                                                        }
+                                                        if (part.audioMode != PartAudioMode.NONE) {
+                                                            Text(
+                                                                text = stringResource(R.string.audio_fade_in_label, String.format(Locale.US, "%.1fs", part.audioFadeInSec)),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = BasColors.Muted,
+                                                            )
+                                                            Slider(
+                                                                value = part.audioFadeInSec.coerceIn(0f, 3f),
+                                                                onValueChange = {
+                                                                    if (!partUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        partUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updatePart(part.copy(audioFadeInSec = it), recordUndo = false)
+                                                                },
+                                                                onValueChangeFinished = { partUndoCaptured = false },
+                                                                valueRange = 0f..3f,
+                                                            )
+                                                            Text(
+                                                                text = stringResource(R.string.audio_fade_out_label, String.format(Locale.US, "%.1fs", part.audioFadeOutSec)),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = BasColors.Muted,
+                                                            )
+                                                            Slider(
+                                                                value = part.audioFadeOutSec.coerceIn(0f, 3f),
+                                                                onValueChange = {
+                                                                    if (!partUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        partUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updatePart(part.copy(audioFadeOutSec = it), recordUndo = false)
+                                                                },
+                                                                onValueChangeFinished = { partUndoCaptured = false },
+                                                                valueRange = 0f..3f,
+                                                            )
+                                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                listOf(
+                                                                    AudioFadeCurve.LINEAR to R.string.fade_curve_linear,
+                                                                    AudioFadeCurve.SMOOTH to R.string.fade_curve_smooth,
+                                                                    AudioFadeCurve.EXPONENTIAL to R.string.fade_curve_exp,
+                                                                ).forEach { (curve, curveRes) ->
+                                                                    FilterChip(
+                                                                        selected = part.audioFadeCurve == curve,
+                                                                        onClick = { studioViewModel.updatePart(part.copy(audioFadeCurve = curve)) },
+                                                                        label = { Text(stringResource(curveRes)) },
+                                                                    )
+                                                                }
+                                                            }
+                                                            val pGainStr = if (abs(part.audioGainDb) < 0.5f) "0" else String.format(Locale.US, "%+.0f", part.audioGainDb)
+                                                            Text(
+                                                                text = stringResource(R.string.audio_gain_label, pGainStr),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = BasColors.Muted,
+                                                            )
+                                                            Slider(
+                                                                value = part.audioGainDb.coerceIn(-24f, 12f),
+                                                                onValueChange = {
+                                                                    if (!partUndoCaptured) {
+                                                                        studioViewModel.recordUndoCheckpoint()
+                                                                        partUndoCaptured = true
+                                                                    }
+                                                                    studioViewModel.updatePart(part.copy(audioGainDb = it), recordUndo = false)
+                                                                },
+                                                                onValueChangeFinished = { partUndoCaptured = false },
+                                                                valueRange = -24f..12f,
+                                                            )
+                                                        }
+
                                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             OutlinedButton(onClick = {
                                                                 val t = studioState.playheadSec
@@ -1499,10 +1948,61 @@ private fun ExportOutputSheetContent(
     }
     val matchesPreset = presetPairs.any { it.second.first == project.output.width && it.second.second == project.output.height }
     var showCustomRes by remember { mutableStateOf(!matchesPreset) }
-    var customWidthText by remember(project.output.width) { mutableStateOf(project.output.width.toString()) }
-    var customHeightText by remember(project.output.height) { mutableStateOf(project.output.height.toString()) }
+    var customWidthText by remember { mutableStateOf(project.output.width.toString()) }
+    var customHeightText by remember { mutableStateOf(project.output.height.toString()) }
+    var widthFocused by remember { mutableStateOf(false) }
+    var heightFocused by remember { mutableStateOf(false) }
     var showSaveProfileDialog by remember { mutableStateOf(false) }
+    var pendingDeleteProfile by remember { mutableStateOf<CustomExportProfile?>(null) }
     var profileNameDraft by remember { mutableStateOf("") }
+    var outputSliderUndoCaptured by remember { mutableStateOf(false) }
+
+    LaunchedEffect(project.output.width, widthFocused) {
+        if (!widthFocused) {
+            customWidthText = project.output.width.toString()
+        }
+    }
+
+    LaunchedEffect(project.output.height, heightFocused) {
+        if (!heightFocused) {
+            customHeightText = project.output.height.toString()
+        }
+    }
+
+    fun commitCustomResolution() {
+        val w = customWidthText.toIntOrNull()?.coerceIn(64, 4096) ?: project.output.width
+        val h = customHeightText.toIntOrNull()?.coerceIn(64, 4096) ?: project.output.height
+        customWidthText = w.toString()
+        customHeightText = h.toString()
+        if (w != project.output.width || h != project.output.height) {
+            studioViewModel.updateOutput { it.copy(width = w, height = h) }
+        }
+    }
+
+    pendingDeleteProfile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProfile = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.confirm_delete_title), color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.confirm_delete_desc, target.name), color = BasColors.TextSoft) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCustomProfile(target.id)
+                        pendingDeleteProfile = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BasColors.Danger, contentColor = BasColors.OnDanger),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteProfile = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     if (showSaveProfileDialog) {
         AlertDialog(
@@ -1606,23 +2106,27 @@ private fun ExportOutputSheetContent(
                         project.output.height == profile.height &&
                         project.output.fps == profile.fps &&
                         project.output.format == profile.format
-                    FilterChip(
-                        selected = active,
-                        onClick = {
-                            showCustomRes = false
-                            studioViewModel.applyCustomProfile(profile)
-                        },
-                        label = { Text(profile.name) },
-                        trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                showCustomRes = false
+                                studioViewModel.applyCustomProfile(profile)
+                            },
+                            label = { Text(profile.name) },
+                        )
+                        IconButton(
+                            onClick = { pendingDeleteProfile = profile },
+                            modifier = Modifier.size(40.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.cd_delete),
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { onDeleteCustomProfile(profile.id) },
+                                tint = BasColors.Muted,
+                                modifier = Modifier.size(18.dp),
                             )
-                        },
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -1660,33 +2164,43 @@ private fun ExportOutputSheetContent(
                 OutlinedTextField(
                     value = customWidthText,
                     onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(4)
-                        customWidthText = digits
-                        val parsed = digits.toIntOrNull()
-                        if (parsed != null && parsed in 64..4096) {
-                            studioViewModel.updateOutput { it.copy(width = parsed) }
-                        }
+                        customWidthText = raw.filter { it.isDigit() }.take(4)
                     },
                     label = { Text(stringResource(R.string.resolution_width)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1f),
+                    keyboardActions = KeyboardActions(onNext = { commitCustomResolution() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (widthFocused && !state.isFocused) {
+                                commitCustomResolution()
+                            }
+                            widthFocused = state.isFocused
+                        },
                 )
                 OutlinedTextField(
                     value = customHeightText,
                     onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(4)
-                        customHeightText = digits
-                        val parsed = digits.toIntOrNull()
-                        if (parsed != null && parsed in 64..4096) {
-                            studioViewModel.updateOutput { it.copy(height = parsed) }
-                        }
+                        customHeightText = raw.filter { it.isDigit() }.take(4)
                     },
                     label = { Text(stringResource(R.string.resolution_height)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.weight(1f),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            commitCustomResolution()
+                            focusManager.clearFocus()
+                        },
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (heightFocused && !state.isFocused) {
+                                commitCustomResolution()
+                            }
+                            heightFocused = state.isFocused
+                        },
                 )
             }
         }
@@ -1710,7 +2224,14 @@ private fun ExportOutputSheetContent(
 
         Slider(
             value = project.output.fps.toFloat(),
-            onValueChange = { v -> studioViewModel.updateOutput { it.copy(fps = v.toInt().coerceIn(1, 60)) } },
+            onValueChange = { v ->
+                if (!outputSliderUndoCaptured) {
+                    studioViewModel.recordUndoCheckpoint()
+                    outputSliderUndoCaptured = true
+                }
+                studioViewModel.updateOutput(recordUndo = false) { it.copy(fps = v.toInt().coerceIn(1, 60)) }
+            },
+            onValueChangeFinished = { outputSliderUndoCaptured = false },
             valueRange = 1f..60f,
         )
 
@@ -1722,12 +2243,23 @@ private fun ExportOutputSheetContent(
             )
             Slider(
                 value = project.output.jpegQuality.toFloat(),
-                onValueChange = { v -> studioViewModel.updateOutput { it.copy(jpegQuality = v.toInt().coerceIn(45, 100)) } },
+                onValueChange = { v ->
+                    if (!outputSliderUndoCaptured) {
+                        studioViewModel.recordUndoCheckpoint()
+                        outputSliderUndoCaptured = true
+                    }
+                    studioViewModel.updateOutput(recordUndo = false) { it.copy(jpegQuality = v.toInt().coerceIn(45, 100)) }
+                },
+                onValueChangeFinished = { outputSliderUndoCaptured = false },
                 valueRange = 45f..100f,
             )
         }
 
-        MetaLine("${project.output.width}×${project.output.height} · ${studioState.estimate.estimatedFrames} frames · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}")
+        MetaLine(
+            "${project.output.width}×${project.output.height} · " +
+                stringResource(R.string.frames_count_label, studioState.estimate.estimatedFrames) +
+                " · ~${formatBytes(studioState.estimate.estimatedSizeBytes)}"
+        )
 
         val optPlan = studioState.optimizationPlan
         if (optPlan != null) {
@@ -1792,7 +2324,26 @@ private fun ExportOutputSheetContent(
                 DiagnosticSeverity.WARNING -> BasColors.Warning
                 DiagnosticSeverity.INFO -> BasColors.Muted
             }
-            Text(diag.message, style = MaterialTheme.typography.bodySmall, color = color)
+            val msg = localizedDiagnosticMessage(diag)
+            if (diag.code == "ODD_DIMENSIONS") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = color,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    TextButton(onClick = studioViewModel::fixOddDimensions) {
+                        Text(stringResource(R.string.action_fix_odd))
+                    }
+                }
+            } else {
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = color)
+            }
         }
 
         val canExport = !studioState.busy && !studioState.estimate.isBlocked
@@ -1860,8 +2411,107 @@ private fun ExportOutputSheetContent(
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.studio_export_mp4))
         }
+        Text(
+            text = stringResource(R.string.mp4_no_audio_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = BasColors.Muted,
+        )
 
         Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun localizedDiagnosticMessage(diag: CompatibilityDiagnostic): String {
+    return when (diag.code) {
+        "NO_SOURCE" -> stringResource(R.string.diag_no_source)
+        "FRAME_LIMIT" -> stringResource(
+            R.string.diag_frame_limit,
+            diag.args.getOrElse(0) { "" },
+            diag.args.getOrElse(1) { "" },
+        )
+        "ODD_DIMENSIONS" -> stringResource(
+            R.string.diag_odd_dimensions,
+            diag.args.getOrElse(0) { "" },
+        )
+        "DUPLICATE_PART_FOLDER" -> stringResource(R.string.diag_duplicate_part_folder)
+        "LARGE_OUTPUT" -> stringResource(
+            R.string.diag_large_output,
+            diag.args.getOrElse(0) { "" },
+        )
+        "HIGH_FPS" -> stringResource(R.string.diag_high_fps)
+        "SAMSUNG_QMG" -> stringResource(R.string.diag_samsung_qmg)
+        "RES_MISMATCH" -> stringResource(
+            R.string.diag_res_mismatch,
+            diag.args.getOrElse(0) { "" },
+            diag.args.getOrElse(1) { "" },
+        )
+        else -> diag.message
+    }
+}
+
+@Composable
+private fun CompactStepper(
+    label: String,
+    valueText: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(BasRadius.Sm),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = BasColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                IconButton(
+                    onClick = onDecrease,
+                    enabled = canDecrease,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Remove,
+                        contentDescription = stringResource(R.string.cd_decrease),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                IconButton(
+                    onClick = onIncrease,
+                    enabled = canIncrease,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_increase),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

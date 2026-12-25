@@ -35,9 +35,9 @@ while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         exit 1
     fi
 
-    TARGET_DIR=$(dirname "$TARGET_PATH")
-    TARGET_FILE="$MODDIR$TARGET_PATH"
-    if ! mkdir -p "$MODDIR$TARGET_DIR"; then
+    TARGET_FILE="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+    TARGET_DIR="$(dirname "$TARGET_FILE")"
+    if ! mkdir -p "$TARGET_DIR"; then
         echo "Error: Could not create target directory."
         exit 1
     fi
@@ -68,6 +68,11 @@ while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
     fi
     ACTIVE_TARGET_TMP=""
 
+    LEGACY_FILE="$MODDIR$TARGET_PATH"
+    if [ "$LEGACY_FILE" != "$TARGET_FILE" ] && [ -f "$LEGACY_FILE" ]; then
+        rm -f "$LEGACY_FILE"
+    fi
+
     if [ -z "$PRIMARY_APPLIED" ]; then
         PRIMARY_APPLIED="$TARGET_FILE"
     fi
@@ -79,15 +84,21 @@ if [ "$APPLIED" -ne 1 ]; then
     exit 1
 fi
 
-if ! printf '%s\n' "persist.sys.bootanim.play_sound=1" "ro.bootanim.set_volume=1" > "$MODDIR/system.prop"; then
+PROP_TMP="$MODDIR/system.prop.tmp.$$"
+if ! printf '%s\n' "persist.sys.bootanim.play_sound=1" "ro.bootanim.set_volume=1" > "$PROP_TMP"; then
+    rm -f "$PROP_TMP"
     echo "Error: Could not create system.prop."
     exit 1
 fi
-
-chmod 644 "$MODDIR/system.prop"
+chmod 644 "$PROP_TMP" 2>/dev/null
+if ! mv -f "$PROP_TMP" "$MODDIR/system.prop"; then
+    rm -f "$PROP_TMP"
+    echo "Error: Could not commit system.prop."
+    exit 1
+fi
 
 if [ "${BAS_SILENT_INJECT:-0}" != "1" ]; then
-    cmd notification post -S bigtext -t "✨ Boot Creator" "tag" "Injection successful! Reboot to see your new animation!" >/dev/null 2>&1
+    cmd notification post -S bigtext -t "✨ Boot Creator" "tag" "Injection successful! Reboot to see your new animation!" >/dev/null 2>&1 || true
 fi
 
 echo "Success! Directory paths unlocked, Magic Mount applied and sound enabled!"

@@ -44,10 +44,11 @@ random_index() {
     fi
     RVAL=""
     if [ -r /dev/urandom ]; then
-        RVAL="$(od -An -N4 -tu4 /dev/urandom 2>/dev/null | tr -dc '0-9')"
+        RVAL="$(od -An -N2 -tu2 /dev/urandom 2>/dev/null | tr -dc '0-9')"
     fi
     if [ -z "$RVAL" ]; then
         RVAL="$(date +%s 2>/dev/null || echo 1)"
+        RVAL=$(( RVAL & 32767 ))
     fi
     echo $(( (RVAL % COUNT) + 1 ))
 }
@@ -58,7 +59,7 @@ MODE="sequential"
 LAST_INDEX=0
 
 if [ -f "$CONF_FILE" ]; then
-    while IFS='=' read -r K V; do
+    while IFS='=' read -r K V || [ -n "$K" ]; do
         case "$K" in
             ENABLED) ENABLED="$V" ;;
             PAUSED) PAUSED="$V" ;;
@@ -142,12 +143,22 @@ EOF
 fi
 
 if [ -z "$PICKED_OBJ" ]; then
+    rm -f "$CURRENT_FILE" "$NEXT_FILE"
     exit 0
 fi
+
+case "$PICKED_OBJ" in
+    *[!0-9a-fA-F]*)
+        append_activity "$PICKED_OBJ" "$PICKED_NAME" "$PICKED_SRC" "invalid_object"
+        rm -f "$CURRENT_FILE" "$NEXT_FILE"
+        exit 1
+        ;;
+esac
 
 ZIP_PATH="$OBJ_DIR/$PICKED_OBJ.zip"
 if [ ! -f "$ZIP_PATH" ]; then
     append_activity "$PICKED_OBJ" "$PICKED_NAME" "$PICKED_SRC" "missing_object"
+    rm -f "$CURRENT_FILE" "$NEXT_FILE"
     exit 1
 fi
 

@@ -122,15 +122,15 @@ fun CapCutTimeline(
         }
 
         val scrubCd = stringResource(R.string.cd_timeline_scrub)
-        val accentColor = BasColors.Accent
-        val onAccentColor = BasColors.OnAccent
-        val successColor = BasColors.Success
-        val onSuccessColor = BasColors.OnSuccess
-        val warningColor = BasColors.Warning
-        val onWarningColor = BasColors.OnWarning
-        val dangerColor = BasColors.Danger
-        val onDangerColor = BasColors.OnDanger
+        val stripAccent = Color(0xFF2ED8F6)
+        val stripSuccess = Color(0xFF34D399)
+        val stripWarning = Color(0xFFFBBF24)
+        val stripDanger = Color(0xFFFB7185)
+        val stripOnBadge = Color(0xFF06131C)
         val timelineBg = Color(0xFF0A0F18)
+        val cachedThumbs = remember(filmstrip) {
+            filmstrip.filter { !it.isRecycled }.map { it.asImageBitmap() }
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -149,6 +149,8 @@ fun CapCutTimeline(
             val centerX = viewportWidthPx / 2f
             val playheadFraction = (playheadSec / safeDuration).coerceIn(0f, 1f)
             val stripOffsetPx = centerX - (playheadFraction * stripWidthPx)
+            val badgeHalfWidthPx = with(density) { 10.dp.toPx() }
+            val badgeTopPx = with(density) { 3.dp.roundToPx() }
 
             Box(
                 modifier = Modifier
@@ -185,15 +187,15 @@ fun CapCutTimeline(
                         .fillMaxHeight()
                         .padding(top = 22.dp, bottom = 8.dp),
                 ) {
-                    if (filmstrip.isNotEmpty()) {
+                    if (cachedThumbs.isNotEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(8.dp)),
                         ) {
-                            filmstrip.forEach { thumb ->
+                            cachedThumbs.forEach { thumb ->
                                 Image(
-                                    bitmap = thumb.asImageBitmap(),
+                                    bitmap = thumb,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -233,31 +235,31 @@ fun CapCutTimeline(
 
                             if (f1 > f0) {
                                 drawRect(
-                                    color = accentColor.copy(alpha = 0.28f),
+                                    color = stripAccent.copy(alpha = 0.32f),
                                     topLeft = Offset(f0 * w, h - 10f),
                                     size = Size((f1 - f0) * w, 10f),
                                 )
                             }
                             if (f2 > f1) {
                                 drawRect(
-                                    color = successColor.copy(alpha = 0.34f),
+                                    color = stripSuccess.copy(alpha = 0.36f),
                                     topLeft = Offset(f1 * w, h - 10f),
                                     size = Size((f2 - f1) * w, 10f),
                                 )
                             }
                             if (f3 > f2) {
                                 drawRect(
-                                    color = dangerColor.copy(alpha = 0.28f),
+                                    color = stripDanger.copy(alpha = 0.32f),
                                     topLeft = Offset(f2 * w, h - 10f),
                                     size = Size((f3 - f2) * w, 10f),
                                 )
                             }
 
                             val markerPins = listOf(
-                                Triple(f0, accentColor, "1"),
-                                Triple(f1, successColor, "2"),
-                                Triple(f2, warningColor, "3"),
-                                Triple(f3, dangerColor, "4"),
+                                Triple(f0, stripAccent, "1"),
+                                Triple(f1, stripSuccess, "2"),
+                                Triple(f2, stripWarning, "3"),
+                                Triple(f3, stripDanger, "4"),
                             )
                             markerPins.forEach { (frac, color, _) ->
                                 val mx = frac * w
@@ -279,19 +281,19 @@ fun CapCutTimeline(
 
                 if (showSimpleMarkers) {
                     val pins = listOf(
-                        Pair(markers.introStart, Triple(accentColor, onAccentColor, "1")),
-                        Pair(markers.loopStart, Triple(successColor, onSuccessColor, "2")),
-                        Pair(markers.loopEnd, Triple(warningColor, onWarningColor, "3")),
-                        Pair(markers.outroEnd, Triple(dangerColor, onDangerColor, "4")),
+                        Pair(markers.introStart, Triple(stripAccent, stripOnBadge, "1")),
+                        Pair(markers.loopStart, Triple(stripSuccess, stripOnBadge, "2")),
+                        Pair(markers.loopEnd, Triple(stripWarning, stripOnBadge, "3")),
+                        Pair(markers.outroEnd, Triple(stripDanger, stripOnBadge, "4")),
                     )
                     pins.forEach { (sec, style) ->
                         val (color, onColor, badge) = style
                         val frac = (sec / safeDuration).coerceIn(0f, 1f)
                         val pinX = stripOffsetPx + frac * stripWidthPx
-                        if (pinX in -20f..(viewportWidthPx + 20f)) {
+                        if (pinX in -badgeHalfWidthPx..(viewportWidthPx + badgeHalfWidthPx)) {
                             Box(
                                 modifier = Modifier
-                                    .offset { IntOffset((pinX - 10f).roundToInt(), 3) }
+                                    .offset { IntOffset((pinX - badgeHalfWidthPx).roundToInt(), badgeTopPx) }
                                     .width(20.dp)
                                     .height(16.dp)
                                     .clip(RoundedCornerShape(4.dp))
@@ -332,10 +334,10 @@ fun CapCutTimeline(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LegendDot("1 Intro", BasColors.Accent)
-                LegendDot("2 Loop", BasColors.Success)
+                LegendDot("1 ${stringResource(R.string.sim_phase_intro)}", BasColors.Accent)
+                LegendDot("2 ${stringResource(R.string.sim_phase_loop)}", BasColors.Success)
                 LegendDot("3 ${stringResource(R.string.marker_loop_end)}", BasColors.Warning)
-                LegendDot("4 Outro", BasColors.Danger)
+                LegendDot("4 ${stringResource(R.string.sim_phase_outro)}", BasColors.Danger)
             }
         }
     }

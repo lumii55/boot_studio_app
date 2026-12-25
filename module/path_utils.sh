@@ -106,6 +106,16 @@ saved_paths_are_valid() {
     [ "$COUNT" -gt 0 ]
 }
 
+overlay_path_for_target() {
+    BASE_DIR="$1"
+    TARGET_PATH="$2"
+    case "$TARGET_PATH" in
+        /system/*) printf '%s%s\n' "$BASE_DIR" "$TARGET_PATH" ;;
+        /product/*|/vendor/*|/system_ext/*|/odm/*) printf '%s/system%s\n' "$BASE_DIR" "$TARGET_PATH" ;;
+        *) printf '%s%s\n' "$BASE_DIR" "$TARGET_PATH" ;;
+    esac
+}
+
 scan_bootanimation_paths() {
     OUTPUT_FILE="$1"
     : > "$OUTPUT_FILE" || return 1
@@ -126,7 +136,7 @@ scan_bootanimation_paths() {
 
     for ROOT_DIR in /system /vendor /product /oem /odm /system_ext /apex /custom; do
         [ -d "$ROOT_DIR" ] || continue
-        find "$ROOT_DIR" -maxdepth 4 -type f -name "bootanimation.zip" 2>/dev/null | while IFS= read -r TARGET_PATH; do
+        find "$ROOT_DIR" -xdev -maxdepth 4 -type f -name "bootanimation.zip" 2>/dev/null | while IFS= read -r TARGET_PATH; do
             append_unique_bootanimation_path "$OUTPUT_FILE" "$TARGET_PATH"
         done
     done

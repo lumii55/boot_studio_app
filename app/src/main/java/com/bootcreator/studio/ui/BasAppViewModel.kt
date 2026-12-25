@@ -86,6 +86,7 @@ data class BasUiState(
     val rotationConfig: RotationConfigEntity = RotationConfigEntity(),
     val bootActivity: List<BootActivityRecord> = emptyList(),
     val nextBootInfo: NextBootInfo? = null,
+    val replayingOnboarding: Boolean = false,
 ) {
     val bundledVersionCode: Int
         get() = bundledModule?.versionCode ?: BuildConfig.BUNDLED_MODULE_VERSION_CODE
@@ -110,6 +111,9 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _uiState = MutableStateFlow(BasUiState())
     val uiState: StateFlow<BasUiState> = _uiState.asStateFlow()
+
+    private fun str(resId: Int, vararg args: Any): String =
+        getApplication<Application>().getString(resId, *args)
 
     init {
         viewModelScope.launch {
@@ -207,6 +211,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun installBundledModule() {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true, bannerMessage = null) }
             val extracted = moduleExtractor.extractVerifiedZip()
@@ -214,7 +219,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        bannerMessage = extracted.exceptionOrNull()?.message ?: "Could not prepare bundled module",
+                        bannerMessage = extracted.exceptionOrNull()?.message ?: str(com.bootcreator.studio.R.string.msg_module_prepare_failed),
                     )
                 }
                 return@launch
@@ -238,16 +243,20 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             val res = rootBridge.rebootDevice()
             if (!res.success) {
                 _uiState.update { it.copy(busyAction = false, bannerMessage = res.output) }
+            } else {
+                kotlinx.coroutines.delay(5_000L)
+                _uiState.update { it.copy(busyAction = false) }
             }
         }
     }
 
     fun installZipFromUri(uri: Uri) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val copied = copyUriToTempFile(uri, "apply")
             if (copied == null) {
-                _uiState.update { it.copy(busyAction = false, bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
+                _uiState.update { it.copy(busyAction = false, bannerMessage = str(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
                 return@launch
             }
             val (tempFile, displayName) = copied
@@ -265,7 +274,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                                 it.copy(
                                     busyAction = false,
                                     deviceProbe = probe ?: it.deviceProbe,
-                                    bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_animation_applied),
+                                    bannerMessage = str(com.bootcreator.studio.R.string.msg_animation_applied),
                                 )
                             }
                         } else {
@@ -280,6 +289,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun applyBuiltZipFile(zipFile: File, name: String) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             try {
@@ -296,7 +306,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                                 it.copy(
                                     busyAction = false,
                                     deviceProbe = probe ?: it.deviceProbe,
-                                    bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_animation_applied),
+                                    bannerMessage = str(com.bootcreator.studio.R.string.msg_animation_applied),
                                 )
                             }
                         } else {
@@ -311,6 +321,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun testBuiltZipFile(zipFile: File, name: String) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             when (val check = withContext(Dispatchers.IO) { BootAnimationValidator.inspect(zipFile) }) {
@@ -319,6 +330,9 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
                 }
                 is ValidationResult.Valid -> {
+                    if (_uiState.value.previewActive) {
+                        rootBridge.stopPreview()
+                    }
                     val stageDir = File(getApplication<Application>().cacheDir, "staging").apply { mkdirs() }
                     val stagedFile = File(stageDir, "staged_bootanimation.zip")
                     withContext(Dispatchers.IO) {
@@ -331,20 +345,22 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                             busyAction = false,
                             stagedAnimation = StagedAnimationUi(stagedFile, name, check.inspection),
                             previewActive = res.success,
-                            bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_preview_started) else res.output,
+                            bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_preview_started) else res.output,
                         )
                     }
+                    if (res.success) schedulePreviewAutoReset()
                 }
             }
         }
     }
 
     fun stageZipFromUri(uri: Uri) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val copied = copyUriToTempFile(uri, "stage")
             if (copied == null) {
-                _uiState.update { it.copy(busyAction = false, bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
+                _uiState.update { it.copy(busyAction = false, bannerMessage = str(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
                 return@launch
             }
             val (tempFile, displayName) = copied
@@ -354,6 +370,10 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { it.copy(busyAction = false, bannerMessage = check.reason) }
                 }
                 is ValidationResult.Valid -> {
+                    if (_uiState.value.previewActive) {
+                        rootBridge.stopPreview()
+                        _uiState.update { it.copy(previewActive = false) }
+                    }
                     val stageDir = File(getApplication<Application>().cacheDir, "staging").apply { mkdirs() }
                     val stagedFile = File(stageDir, "staged_bootanimation.zip")
                     withContext(Dispatchers.IO) {
@@ -368,7 +388,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                                 name = displayName.removeSuffix(".zip"),
                                 inspection = check.inspection,
                             ),
-                            bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_staged_preview),
+                            bannerMessage = str(com.bootcreator.studio.R.string.msg_staged_preview),
                         )
                     }
                 }
@@ -393,9 +413,10 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun previewZipFile(zipFile: File) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             if (!zipFile.isFile) {
-                _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_file_not_found)) }
+                _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_file_not_found)) }
                 return@launch
             }
             _uiState.update { it.copy(busyAction = true) }
@@ -404,7 +425,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     previewActive = res.success,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_preview_started) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_preview_started) else res.output,
                 )
             }
             if (res.success) schedulePreviewAutoReset()
@@ -420,14 +441,19 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     previewActive = false,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_preview_stopped) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_preview_stopped) else res.output,
                 )
             }
         }
     }
 
     fun applyStagedAnimation() {
+        if (_uiState.value.busyAction) return
         val staged = _uiState.value.stagedAnimation ?: return
+        if (!staged.file.isFile) {
+            _uiState.update { it.copy(stagedAnimation = null, bannerMessage = str(com.bootcreator.studio.R.string.msg_file_not_found)) }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val res = rootBridge.injectAnimation(staged.file)
@@ -438,7 +464,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         busyAction = false,
                         deviceProbe = probe ?: it.deviceProbe,
-                        bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_animation_applied),
+                        bannerMessage = str(com.bootcreator.studio.R.string.msg_animation_applied),
                     )
                 }
             } else {
@@ -449,17 +475,25 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
 
     fun discardStagedAnimation() {
         val staged = _uiState.value.stagedAnimation
-        staged?.file?.delete()
-        _uiState.update { it.copy(stagedAnimation = null) }
+        val wasPreviewing = _uiState.value.previewActive
+        _uiState.update { it.copy(stagedAnimation = null, previewActive = false) }
+        previewTimeoutJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            if (wasPreviewing) {
+                runCatching { rootBridge.stopPreview() }
+            }
+            runCatching { staged?.file?.delete() }
+        }
     }
 
     fun setCompatBindMode(enabled: Boolean) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val res = rootBridge.setCompatBindMode(enabled)
             val probe = rootBridge.runDeviceProbe()
             val msg = if (res.success) {
-                getApplication<Application>().getString(
+                str(
                     if (enabled) com.bootcreator.studio.R.string.msg_compat_enabled
                     else com.bootcreator.studio.R.string.msg_compat_disabled
                 )
@@ -477,6 +511,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun pullAnimationForStudio(preferStockBackup: Boolean, onPulled: (File, String) -> Unit) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val label = if (preferStockBackup) "stock_bootanimation.zip" else "current_bootanimation.zip"
@@ -488,13 +523,14 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 onPulled(tempOut, label)
             } else {
                 _uiState.update {
-                    it.copy(bannerMessage = res.output.ifBlank { getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_failed) })
+                    it.copy(bannerMessage = res.output.ifBlank { str(com.bootcreator.studio.R.string.msg_pull_failed) })
                 }
             }
         }
     }
 
     fun pullAnimationToUri(destUri: Uri, preferStockBackup: Boolean) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val tempOut = File(getApplication<Application>().cacheDir, "exports/pulled_bootanimation.zip")
@@ -504,7 +540,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        bannerMessage = res.output.ifBlank { getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_failed) },
+                        bannerMessage = res.output.ifBlank { str(com.bootcreator.studio.R.string.msg_pull_failed) },
                     )
                 }
                 return@launch
@@ -513,24 +549,25 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching {
                     getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
                         tempOut.inputStream().use { it.copyTo(out) }
-                    } ?: error("Cannot write destination file")
+                    } ?: error(str(com.bootcreator.studio.R.string.msg_export_failed))
                 }
             }
             tempOut.delete()
             _uiState.update {
                 it.copy(
                     busyAction = false,
-                    bannerMessage = if (copied.isSuccess) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_pull_saved) else copied.exceptionOrNull()?.message,
+                    bannerMessage = if (copied.isSuccess) str(com.bootcreator.studio.R.string.msg_pull_saved) else copied.exceptionOrNull()?.message,
                 )
             }
         }
     }
 
     fun applyHistoryEntry(entry: HistoryEntryEntity) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             val file = File(entry.filePath)
             if (!file.isFile) {
-                _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_file_not_found)) }
+                _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_file_not_found)) }
                 return@launch
             }
             _uiState.update { it.copy(busyAction = true) }
@@ -540,7 +577,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     deviceProbe = probe ?: it.deviceProbe,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_applied_named, entry.name) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_applied_named, entry.name) else res.output,
                 )
             }
         }
@@ -560,7 +597,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             libraryRepository.addHistoryItemToPlaylist(playlistId, entry)
             syncAutomationIfReady()
-            _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_added_playlist)) }
+            _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_added_playlist)) }
         }
     }
 
@@ -579,6 +616,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun duplicatePlaylist(id: Long, newName: String) {
+        if (newName.isBlank()) return
         viewModelScope.launch {
             libraryRepository.duplicatePlaylist(id, newName)
         }
@@ -592,11 +630,12 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun addZipToPlaylist(playlistId: Long, uri: Uri) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val copied = copyUriToTempFile(uri, "playlist")
             if (copied == null) {
-                _uiState.update { it.copy(busyAction = false, bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
+                _uiState.update { it.copy(busyAction = false, bannerMessage = str(com.bootcreator.studio.R.string.msg_zip_read_failed)) }
                 return@launch
             }
             val (tempFile, displayName) = copied
@@ -608,7 +647,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     is ValidationResult.Valid -> {
                         libraryRepository.addZipToPlaylist(playlistId, displayName, tempFile, check.inspection)
                         syncAutomationIfReady()
-                        _uiState.update { it.copy(busyAction = false, bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_added_playlist)) }
+                        _uiState.update { it.copy(busyAction = false, bannerMessage = str(com.bootcreator.studio.R.string.msg_added_playlist)) }
                     }
                 }
             } finally {
@@ -619,10 +658,14 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addStagedToPlaylist(playlistId: Long) {
         val staged = _uiState.value.stagedAnimation ?: return
+        if (!staged.file.isFile) {
+            _uiState.update { it.copy(stagedAnimation = null, bannerMessage = str(com.bootcreator.studio.R.string.msg_file_not_found)) }
+            return
+        }
         viewModelScope.launch {
             libraryRepository.addZipToPlaylist(playlistId, staged.name, staged.file, staged.inspection)
             syncAutomationIfReady()
-            _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_added_playlist)) }
+            _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_added_playlist)) }
         }
     }
 
@@ -634,10 +677,11 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun applyPlaylistItem(item: PlaylistItemEntity) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             val file = libraryRepository.objectFile(item.objectSha256)
             if (!file.isFile) {
-                _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_file_not_found)) }
+                _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_file_not_found)) }
                 return@launch
             }
             _uiState.update { it.copy(busyAction = true) }
@@ -647,7 +691,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     deviceProbe = probe ?: it.deviceProbe,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_applied_named, item.name) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_applied_named, item.name) else res.output,
                 )
             }
         }
@@ -657,6 +701,9 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         previewZipFile(libraryRepository.objectFile(item.objectSha256))
     }
 
+    fun resolvePlaylistItemFile(item: PlaylistItemEntity): File? =
+        libraryRepository.objectFile(item.objectSha256).takeIf { it.isFile }
+
     fun useNextBoot(sha256: String, name: String, sourceZip: File? = null, inspection: BootAnimationInspection? = null) {
         viewModelScope.launch {
             libraryRepository.setNextBootOverride(sha256, name, sourceZip, inspection)
@@ -664,9 +711,9 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update {
                 it.copy(
                     bannerMessage = if (synced) {
-                        getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_next_boot_named, name)
+                        str(com.bootcreator.studio.R.string.msg_next_boot_named, name)
                     } else {
-                        getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_next_boot_saved)
+                        str(com.bootcreator.studio.R.string.msg_next_boot_saved)
                     }
                 )
             }
@@ -684,7 +731,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             libraryRepository.enqueueObject(sha256, name, sourceZip, inspection)
             syncAutomationIfReady()
-            _uiState.update { it.copy(bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_queued_named, name)) }
+            _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_queued_named, name)) }
         }
     }
 
@@ -703,6 +750,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveRotation(enabled: Boolean, paused: Boolean, playlistId: Long?, mode: String) {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             libraryRepository.saveRotation(enabled, paused, playlistId, mode)
@@ -710,7 +758,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update {
                 it.copy(
                     busyAction = false,
-                    bannerMessage = getApplication<Application>().getString(
+                    bannerMessage = str(
                         if (synced) com.bootcreator.studio.R.string.msg_rotation_synced else com.bootcreator.studio.R.string.msg_rotation_saved
                     ),
                 )
@@ -742,11 +790,12 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             if (!_uiState.value.moduleReady) return@launch
             rootBridge.clearBootActivity()
-            _uiState.update { it.copy(bootActivity = emptyList(), bannerMessage = getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_activity_cleared)) }
+            _uiState.update { it.copy(bootActivity = emptyList(), bannerMessage = str(com.bootcreator.studio.R.string.msg_activity_cleared)) }
         }
     }
 
     fun rescanPaths() {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val res = rootBridge.rescanPaths()
@@ -755,13 +804,14 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     deviceProbe = probe ?: it.deviceProbe,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_paths_rescanned) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_paths_rescanned) else res.output,
                 )
             }
         }
     }
 
     fun restoreDefaultAnimation() {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val res = rootBridge.restoreDefaultAnimation()
@@ -771,9 +821,9 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                     busyAction = false,
                     deviceProbe = probe ?: it.deviceProbe,
                     bannerMessage = if (res.success) {
-                        getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_restored_default)
+                        str(com.bootcreator.studio.R.string.msg_restored_default)
                     } else {
-                        res.output.ifBlank { getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_action_failed) }
+                        res.output.ifBlank { str(com.bootcreator.studio.R.string.msg_action_failed) }
                     },
                 )
             }
@@ -788,6 +838,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshProbe() {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyAction = true) }
             val status = rootBridge.checkModuleStatus()
@@ -797,6 +848,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun runSafeMaintenance() {
+        if (_uiState.value.busyAction) return
         viewModelScope.launch {
             if (!_uiState.value.moduleReady) return@launch
             _uiState.update { it.copy(busyAction = true) }
@@ -807,7 +859,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     busyAction = false,
                     deviceProbe = probe ?: it.deviceProbe,
-                    bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_cleanup_done) else res.output,
+                    bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_cleanup_done) else res.output,
                 )
             }
         }
@@ -819,31 +871,39 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
         val report = buildString {
             appendLine("Boot Animation Studio Diagnostics")
             appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("Root: ${state.moduleStatus.rootGranted} (${state.moduleStatus.rootManager.displayName})")
+            appendLine("Root mode: ${state.settings.rootModeEnabled} · Granted: ${state.moduleStatus.rootGranted} (${state.moduleStatus.rootManager.displayName})")
             appendLine("Module: ${state.moduleStatus.installedVersion ?: "not installed"} (code ${state.moduleStatus.installedVersionCode})")
             if (probe != null) {
                 appendLine("Device: ${probe.brand} ${probe.model} (${probe.device})")
                 appendLine("Android: ${probe.androidVersion} SDK ${probe.sdkInt} Build ${probe.buildId} Slot ${probe.slot}")
                 appendLine("Resolution: ${probe.resolution} @ ${probe.densityDpi}dpi")
                 appendLine("Renderer: ${probe.rendererPath} audio.wav=${probe.audioWavMarker} audio_conf=${probe.audioConfMarker}")
-                appendLine("Samsung QMG: ${probe.qmgDetected} · Global Mount: ${probe.globalMountAccess}")
+                appendLine("Samsung QMG: ${probe.qmgDetected} · Global Mount: ${probe.globalMountAccess} · Compat Bind: ${probe.compatBindMode}")
                 appendLine("Path env: ${probe.pathEnvStatus} · Custom applied: ${probe.customApplied}")
                 appendLine("Storage KB: total=${probe.totalKb} backup=${probe.backupKb} objects=${probe.objectsKb} staging=${probe.stagingKb}")
                 probe.targets.forEach { t ->
                     appendLine("Target: ${t.path} [sys=${t.globalPresent} overlay=${t.moduleOverlay} backup=${t.stockBackup}]")
                 }
             }
+            if (state.moduleLogs.isNotBlank()) {
+                appendLine("--- Module Logs ---")
+                appendLine(state.moduleLogs.lines().takeLast(25).joinToString("\n"))
+            }
         }
+        val title = str(com.bootcreator.studio.R.string.settings_export_diag)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "BAS Diagnostics")
+            putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, report)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching {
+        val launched = runCatching {
             getApplication<Application>().startActivity(
-                Intent.createChooser(intent, "Export Diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
+        }
+        if (launched.isFailure) {
+            _uiState.update { it.copy(bannerMessage = str(com.bootcreator.studio.R.string.msg_action_failed)) }
         }
     }
 
@@ -873,6 +933,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun downloadAndInstallApk(release: ApkReleaseInfo) {
+        if (_uiState.value.updateState is UpdateUiState.Downloading) return
         viewModelScope.launch {
             val updatesDir = File(getApplication<Application>().cacheDir, "updates").apply { mkdirs() }
             val target = File(updatesDir, "bas-${release.versionName}.apk")
@@ -890,7 +951,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (downloaded.isFailure) {
                 _uiState.update {
-                    it.copy(updateState = UpdateUiState.Error(downloaded.exceptionOrNull()?.message ?: "Download failed"))
+                    it.copy(updateState = UpdateUiState.Error(downloaded.exceptionOrNull()?.message ?: str(com.bootcreator.studio.R.string.msg_download_failed)))
                 }
                 return@launch
             }
@@ -898,10 +959,11 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             val state = _uiState.value
             if (state.settings.preferRootApkInstall && state.moduleStatus.rootGranted) {
                 val res = rootBridge.installApkAsRoot(apkFile)
+                apkFile.delete()
                 _uiState.update {
                     it.copy(
                         updateState = if (res.success) UpdateUiState.UpToDate else UpdateUiState.Error(res.output),
-                        bannerMessage = if (res.success) getApplication<Application>().getString(com.bootcreator.studio.R.string.msg_apk_updated) else res.output,
+                        bannerMessage = if (res.success) str(com.bootcreator.studio.R.string.msg_apk_updated) else res.output,
                     )
                 }
             } else {
@@ -909,7 +971,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         updateState = if (launched.isSuccess) UpdateUiState.Idle else UpdateUiState.Error(
-                            launched.exceptionOrNull()?.message ?: "Installer could not start",
+                            launched.exceptionOrNull()?.message ?: str(com.bootcreator.studio.R.string.msg_installer_failed),
                         )
                     )
                 }
@@ -918,6 +980,7 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun downloadAndFlashModule(release: ModuleReleaseInfo) {
+        if (_uiState.value.updateState is UpdateUiState.Downloading) return
         viewModelScope.launch {
             val updatesDir = File(getApplication<Application>().cacheDir, "updates").apply { mkdirs() }
             val target = File(updatesDir, "bas-module-${release.versionName}.zip")
@@ -935,11 +998,13 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (downloaded.isFailure) {
                 _uiState.update {
-                    it.copy(updateState = UpdateUiState.Error(downloaded.exceptionOrNull()?.message ?: "Download failed"))
+                    it.copy(updateState = UpdateUiState.Error(downloaded.exceptionOrNull()?.message ?: str(com.bootcreator.studio.R.string.msg_download_failed)))
                 }
                 return@launch
             }
-            val res = rootBridge.installModuleZip(downloaded.getOrThrow())
+            val zipFile = downloaded.getOrThrow()
+            val res = rootBridge.installModuleZip(zipFile)
+            zipFile.delete()
             val refreshed = rootBridge.checkModuleStatus()
             _uiState.update {
                 it.copy(
@@ -969,10 +1034,12 @@ class BasAppViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun completeOnboarding() {
+        _uiState.update { it.copy(replayingOnboarding = false) }
         viewModelScope.launch { settingsRepository.setOnboardingCompleted(true) }
     }
 
     fun replayOnboarding() {
+        _uiState.update { it.copy(replayingOnboarding = true) }
         viewModelScope.launch { settingsRepository.setOnboardingCompleted(false) }
     }
 

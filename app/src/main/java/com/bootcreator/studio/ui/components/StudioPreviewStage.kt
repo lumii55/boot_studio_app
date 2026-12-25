@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -114,10 +115,16 @@ fun StudioPreviewStage(
     onPlaybackEnded: () -> Unit,
     onDragPreview: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
+    backgroundColor: Color = Color.Black,
+    interactive: Boolean = true,
+    showDeviceChrome: Boolean = true,
+    onDragStart: () -> Unit = {},
 ) {
     val activeSlice = remember(sources, playheadSec) { resolveActiveSourceSlice(sources, playheadSec) }
     val aspect = (outputWidth.toFloat() / outputHeight.coerceAtLeast(1).toFloat()).coerceIn(0.42f, 1.75f)
     val isVideo = activeSlice?.source?.type == SourceMediaType.VIDEO
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
+    val latestOnDragPreview by rememberUpdatedState(onDragPreview)
 
     Box(
         modifier = modifier
@@ -141,50 +148,59 @@ fun StudioPreviewStage(
             modifier = Modifier
                 .aspectRatio(aspect, matchHeightConstraintsFirst = true)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black)
-                .pointerInput(selectedLayerId) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        val w = size.width.coerceAtLeast(1).toFloat()
-                        val h = size.height.coerceAtLeast(1).toFloat()
-                        onDragPreview(dragAmount.x / w, dragAmount.y / h)
+                .background(backgroundColor)
+                .then(
+                    if (interactive) {
+                        Modifier.pointerInput(selectedLayerId) {
+                            detectDragGestures(
+                                onDragStart = { latestOnDragStart() },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val w = size.width.coerceAtLeast(1).toFloat()
+                                    val h = size.height.coerceAtLeast(1).toFloat()
+                                    latestOnDragPreview(dragAmount.x / w, dragAmount.y / h)
+                                },
+                            )
+                        }
+                    } else {
+                        Modifier
                     }
-                },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val boxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
             val boxHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
 
-        if (activeSlice != null && isVideo) {
-            HardwareVideoSurface(
-                source = activeSlice.source,
-                startMasterSec = activeSlice.startMasterSec,
-                localTimeSec = activeSlice.localTimeSec,
-                totalDurationSec = totalDurationSec,
-                isPlaying = isPlaying,
-                muted = muted,
-                framingMode = framingMode,
-                focusX = focusX,
-                focusY = focusY,
-                onPlaybackTick = onPlaybackTick,
-                onSourceCompleted = {
-                    val nextStart = activeSlice.startMasterSec + activeSlice.source.durationSec
-                    if (nextStart >= totalDurationSec - 0.04f) {
-                        onPlaybackTick(0f)
-                        onPlaybackEnded()
-                    } else {
-                        onPlaybackTick(nextStart + 0.01f)
-                    }
-                },
-            )
-        } else if (fallbackBitmap != null && !fallbackBitmap.isRecycled) {
-            Image(
-                bitmap = fallbackBitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+            if (activeSlice != null && isVideo) {
+                HardwareVideoSurface(
+                    source = activeSlice.source,
+                    startMasterSec = activeSlice.startMasterSec,
+                    localTimeSec = activeSlice.localTimeSec,
+                    totalDurationSec = totalDurationSec,
+                    isPlaying = isPlaying,
+                    muted = muted,
+                    framingMode = framingMode,
+                    focusX = focusX,
+                    focusY = focusY,
+                    onPlaybackTick = onPlaybackTick,
+                    onSourceCompleted = {
+                        val nextStart = activeSlice.startMasterSec + activeSlice.source.durationSec
+                        if (nextStart >= totalDurationSec - 0.04f) {
+                            onPlaybackTick(0f)
+                            onPlaybackEnded()
+                        } else {
+                            onPlaybackTick(nextStart + 0.01f)
+                        }
+                    },
+                )
+            } else if (fallbackBitmap != null && !fallbackBitmap.isRecycled) {
+                Image(
+                    bitmap = fallbackBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             val quantizedTick = (playheadSec * 30f).roundToInt()
             val activeLayers = remember(layers, quantizedTick) {
@@ -196,28 +212,30 @@ fun StudioPreviewStage(
                 PreviewLayerOverlay(
                     layer = layer,
                     playheadSec = playheadSec,
-                    selected = layer.id == selectedLayerId,
+                    selected = interactive && layer.id == selectedLayerId,
                     boxWidthPx = boxWidthPx,
                     boxHeightPx = boxHeightPx,
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 6.dp)
-                    .size(width = 30.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.22f)),
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 5.dp)
-                    .size(width = 42.dp, height = 3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(BasColors.Accent.copy(alpha = 0.35f)),
-            )
+            if (showDeviceChrome) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 6.dp)
+                        .size(width = 30.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.22f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 5.dp)
+                        .size(width = 42.dp, height = 3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(BasColors.Accent.copy(alpha = 0.35f)),
+                )
+            }
         }
     }
 }
@@ -239,6 +257,7 @@ private fun HardwareVideoSurface(
     val latestOnTick by rememberUpdatedState(onPlaybackTick)
     val latestOnCompleted by rememberUpdatedState(onSourceCompleted)
     val latestStartMaster by rememberUpdatedState(startMasterSec)
+    val latestTotalDuration by rememberUpdatedState(totalDurationSec)
     val latestIsPlaying by rememberUpdatedState(isPlaying)
     val latestLocalTime by rememberUpdatedState(localTimeSec)
     val latestMuted by rememberUpdatedState(muted)
@@ -272,10 +291,12 @@ private fun HardwareVideoSurface(
 
     DisposableEffect(source.filePath) {
         prepared = false
+        lastReportedPosMs = -1
         val mp = MediaPlayer()
         playerRef = mp
         runCatching {
             mp.setDataSource(source.filePath)
+            mp.setOnErrorListener { _, _, _ -> true }
             mp.setOnVideoSizeChangedListener { _, w, h ->
                 if (w > 0 && h > 0) {
                     videoW = w
@@ -309,7 +330,12 @@ private fun HardwareVideoSurface(
         onDispose {
             prepared = false
             playerRef = null
-            runCatching { mp.stop() }
+            runCatching { mp.setOnPreparedListener(null) }
+            runCatching { mp.setOnCompletionListener(null) }
+            runCatching { mp.setOnErrorListener(null) }
+            runCatching { mp.setOnVideoSizeChangedListener(null) }
+            runCatching { mp.setSurface(null) }
+            runCatching { if (mp.isPlaying) mp.stop() }
             runCatching { mp.release() }
         }
     }
@@ -330,7 +356,7 @@ private fun HardwareVideoSurface(
         if (!prepared) return@LaunchedEffect
         if (isPlaying) {
             if (!mp.isPlaying) {
-                val targetMs = (localTimeSec * 1000f).roundToInt().coerceAtLeast(0)
+                val targetMs = (latestLocalTime * 1000f).roundToInt().coerceAtLeast(0)
                 if (abs(mp.currentPosition - targetMs) > 120) {
                     runCatching { mp.seekTo(targetMs.toLong(), MediaPlayer.SEEK_CLOSEST) }
                 }
@@ -361,7 +387,7 @@ private fun HardwareVideoSurface(
                 val posMs = runCatching { mp.currentPosition }.getOrDefault(-1)
                 if (posMs >= 0) {
                     lastReportedPosMs = posMs
-                    val master = (latestStartMaster + posMs / 1000f).coerceIn(0f, totalDurationSec)
+                    val master = (latestStartMaster + posMs / 1000f).coerceIn(0f, latestTotalDuration)
                     latestOnTick(master)
                 }
             }
@@ -375,6 +401,7 @@ private fun HardwareVideoSurface(
                 isOpaque = true
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                        surfaceRef?.release()
                         val s = Surface(st)
                         surfaceRef = s
                         runCatching { playerRef?.setSurface(s) }
@@ -422,7 +449,8 @@ private fun PreviewLayerOverlay(
         when (layer.kind) {
             CompositionLayerKind.TEXT -> {
                 val baseScale = min(boxWidthPx, boxHeightPx) / 720f
-                val fontSp = (layer.fontSizeSp * baseScale * eval.scale.coerceIn(0.2f, 5f) / density.fontScale).coerceIn(10f, 96f)
+                val textSizePx = (layer.fontSizeSp * baseScale * eval.scale.coerceIn(0.2f, 5f)).coerceIn(8f, 320f)
+                val fontSp = with(density) { textSizePx.toSp() }
                 val fontFamily = when (layer.fontFamily) {
                     LayerFontFamily.FREDOKA -> FredokaFontFamily
                     LayerFontFamily.SANS -> FontFamily.SansSerif
@@ -434,19 +462,17 @@ private fun PreviewLayerOverlay(
                     LayerTextAlign.CENTER -> TextAlign.Center
                     LayerTextAlign.RIGHT -> TextAlign.End
                 }
+                var measuredW by remember { mutableIntStateOf(0) }
+                var measuredH by remember { mutableIntStateOf(0) }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .offset {
                             IntOffset(
-                                x = (cx - boxWidthPx * 0.4f).roundToInt(),
-                                y = (cy - 36f).roundToInt(),
+                                x = (cx - measuredW / 2f).roundToInt(),
+                                y = (cy - measuredH / 2f).roundToInt(),
                             )
                         }
-                        .size(
-                            width = with(density) { (boxWidthPx * 0.8f).toDp() },
-                            height = 72.dp,
-                        )
                         .graphicsLayer { rotationZ = eval.rotationDeg }
                         .then(
                             if (selected) {
@@ -454,22 +480,27 @@ private fun PreviewLayerOverlay(
                             } else {
                                 Modifier
                             }
-                        ),
+                        )
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = layer.text,
                         color = Color(layer.colorArgb),
                         textAlign = align,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .onSizeChanged {
+                                measuredW = it.width
+                                measuredH = it.height
+                            },
                         style = TextStyle(
                             fontFamily = fontFamily,
-                            fontSize = fontSp.sp,
+                            fontSize = fontSp,
                             fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
                             shadow = Shadow(
                                 color = Color.Black.copy(alpha = 0.75f),
-                                offset = Offset(0f, 3f),
-                                blurRadius = 6f,
+                                offset = Offset(0f, textSizePx * 0.06f),
+                                blurRadius = textSizePx * 0.12f,
                             ),
                         ),
                     )
@@ -480,7 +511,13 @@ private fun PreviewLayerOverlay(
                     value = withContext(Dispatchers.IO) {
                         val path = layer.imagePath
                         if (!path.isNullOrBlank() && File(path).isFile) {
-                            BitmapFactory.decodeFile(path)?.asImageBitmap()
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(path, bounds)
+                            var sample = 1
+                            while (bounds.outWidth / (sample * 2) >= 1024 || bounds.outHeight / (sample * 2) >= 1024) {
+                                sample *= 2
+                            }
+                            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
                         } else {
                             null
                         }

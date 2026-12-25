@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.bootcreator.studio.core.media.FrameCompositor
@@ -24,6 +25,12 @@ class Mp4VideoExporter(
     private val bootExporter: BootAnimationExporter = BootAnimationExporter(frameProvider),
 ) {
 
+    private data class Mp4Sample(
+        val sourceId: String?,
+        val timeSec: Float,
+        val backgroundColor: Int,
+    )
+
     suspend fun exportMp4Video(
         project: StudioProjectSnapshot,
         outputMp4: File,
@@ -39,22 +46,29 @@ class Mp4VideoExporter(
             val rawW = out.width.coerceIn(64, 4096)
             val rawH = out.height.coerceIn(64, 4096)
             val scaleDown = if (max(rawW, rawH) > maxEdge) maxEdge.toFloat() / max(rawW, rawH).toFloat() else 1f
-            val width = (((rawW * scaleDown) / 2f).roundToInt() * 2).coerceAtLeast(64)
-            val height = (((rawH * scaleDown) / 2f).roundToInt() * 2).coerceAtLeast(64)
+            val width = (((rawW * scaleDown) / 16f).roundToInt() * 16).coerceAtLeast(64)
+            val height = (((rawH * scaleDown) / 16f).roundToInt() * 16).coerceAtLeast(64)
 
             val partsToBuild = bootExporter.resolveBuildParts(project)
             require(partsToBuild.isNotEmpty()) { "No valid animation sections to export" }
 
             val frameStep = 1f / fps.toFloat()
-            val timelineSamples = mutableListOf<Pair<String?, Float>>()
+            val timelineSamples = mutableListOf<Mp4Sample>()
             for (part in partsToBuild) {
                 val dur = (part.endSec - part.startSec).coerceAtLeast(frameStep)
-                val count = (floor(dur / frameStep).toInt() + 1).coerceAtLeast(1)
+                val count = floor(dur / frameStep).toInt().coerceAtLeast(1)
                 val repeats = if (part.count <= 0) 2 else part.count.coerceIn(1, 3)
+                val bgColor = FrameCompositor.parseBackgroundHex(part.backgroundHex)
+                val pauseFrames = part.pause.coerceIn(0, fps * 5)
                 repeat(repeats) {
+                    var lastTime = part.startSec
                     for (frameIdx in 0 until count) {
                         val t = (part.startSec + frameIdx * frameStep).coerceAtMost(part.endSec)
-                        timelineSamples += part.sourceId to t
+                        lastTime = t
+                        timelineSamples += Mp4Sample(part.sourceId, t, bgColor)
+                    }
+                    repeat(pauseFrames) {
+                        timelineSamples += Mp4Sample(part.sourceId, lastTime, bgColor)
                     }
                 }
             }
@@ -75,41 +89,57 @@ class Mp4VideoExporter(
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
 
-            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            val muxer = MediaMuxer(tempMp4.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var codec: MediaCodec? = null
+            var muxer: MediaMuxer? = null
             var muxerStarted = false
             var trackIndex = -1
             val bufferInfo = MediaCodec.BufferInfo()
             val argbScratch = IntArray(width * height)
+            val layerImageCache = mutableMapOf<String, Bitmap>()
+            var exportFailed = false
 
-            fun drainEncoder(endOfStream: Boolean) {
+            suspend fun drainEncoder(activeCodec: MediaCodec, activeMuxer: MediaMuxer, endOfStream: Boolean) {
                 if (endOfStream) {
-                    val inIdx = codec.dequeueInputBuffer(10_000)
-                    if (inIdx >= 0) {
-                        codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    var eosQueued = false
+                    var eosAttempts = 0
+                    while (!eosQueued && eosAttempts < 200) {
+                        coroutineContext.ensureActive()
+                        eosAttempts++
+                        val inIdx = activeCodec.dequeueInputBuffer(10_000)
+                        if (inIdx >= 0) {
+                            activeCodec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            eosQueued = true
+                        } else {
+                            drainEncoder(activeCodec, activeMuxer, false)
+                        }
                     }
                 }
+                var emptyTries = 0
                 while (true) {
-                    val outIdx = codec.dequeueOutputBuffer(bufferInfo, if (endOfStream) 10_000 else 0)
+                    coroutineContext.ensureActive()
+                    val outIdx = activeCodec.dequeueOutputBuffer(bufferInfo, if (endOfStream) 10_000 else 0)
                     when {
                         outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             if (!endOfStream) return
+                            emptyTries++
+                            if (emptyTries > 250) return
                         }
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             if (!muxerStarted) {
-                                trackIndex = muxer.addTrack(codec.outputFormat)
-                                muxer.start()
+                                trackIndex = activeMuxer.addTrack(activeCodec.outputFormat)
+                                activeMuxer.start()
                                 muxerStarted = true
                             }
                         }
                         outIdx >= 0 -> {
-                            val outBuf = codec.getOutputBuffer(outIdx)
+                            emptyTries = 0
+                            val outBuf = activeCodec.getOutputBuffer(outIdx)
                             if (outBuf != null && bufferInfo.size > 0 && (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerStarted) {
                                 outBuf.position(bufferInfo.offset)
                                 outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                                muxer.writeSampleData(trackIndex, outBuf, bufferInfo)
+                                activeMuxer.writeSampleData(trackIndex, outBuf, bufferInfo)
                             }
-                            codec.releaseOutputBuffer(outIdx, false)
+                            activeCodec.releaseOutputBuffer(outIdx, false)
                             if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                                 return
                             }
@@ -119,55 +149,83 @@ class Mp4VideoExporter(
             }
 
             try {
-                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                codec.start()
+                val activeCodec = createAndConfigureAvcEncoder(format, width, height)
+                codec = activeCodec
+                val activeMuxer = MediaMuxer(tempMp4.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                muxer = activeMuxer
+                activeCodec.start()
+
+                val inputFmt = runCatching { activeCodec.inputFormat }.getOrNull()
+                val stride = inputFmt?.takeIf { it.containsKey(MediaFormat.KEY_STRIDE) }?.getInteger(MediaFormat.KEY_STRIDE)?.coerceAtLeast(width) ?: width
+                val sliceHeight = inputFmt?.takeIf { it.containsKey(MediaFormat.KEY_SLICE_HEIGHT) }?.getInteger(MediaFormat.KEY_SLICE_HEIGHT)?.coerceAtLeast(height) ?: height
+                val negotiatedColor = inputFmt?.takeIf { it.containsKey(MediaFormat.KEY_COLOR_FORMAT) }?.getInteger(MediaFormat.KEY_COLOR_FORMAT)
+                    ?: MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
 
                 frameProvider.openSession().use { session ->
-                    timelineSamples.forEachIndexed { frameIndex, (sourceId, sampleTime) ->
+                    timelineSamples.forEachIndexed { frameIndex, sample ->
                         coroutineContext.ensureActive()
-                        val specificSource = sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
+                        val specificSource = sample.sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
                         val rawBmp = if (specificSource != null) {
-                            session.extractSourceFrame(specificSource, sampleTime, exact = true)
+                            session.extractSourceFrame(specificSource, sample.timeSec, exact = true)
                         } else {
-                            session.extractMasterFrame(project.sources, sampleTime, exact = true)
+                            session.extractMasterFrame(project.sources, sample.timeSec, exact = true)
                         }
-                        val composed = FrameCompositor.composeFrame(
-                            sourceBitmap = rawBmp,
-                            outWidth = width,
-                            outHeight = height,
-                            framingMode = out.framingMode,
-                            focusX = out.focusX,
-                            focusY = out.focusY,
-                            layers = project.layers,
-                            timeSec = sampleTime,
-                            fredokaTypeface = fredokaTypeface,
-                        )
-                        rawBmp?.recycle()
+                        var composed: Bitmap? = null
+                        try {
+                            composed = FrameCompositor.composeFrame(
+                                sourceBitmap = rawBmp,
+                                outWidth = width,
+                                outHeight = height,
+                                framingMode = out.framingMode,
+                                focusX = out.focusX,
+                                focusY = out.focusY,
+                                layers = project.layers,
+                                timeSec = sample.timeSec,
+                                backgroundColor = sample.backgroundColor,
+                                fredokaTypeface = fredokaTypeface,
+                                imageCache = layerImageCache,
+                            )
+                            rawBmp?.recycle()
 
-                        var queued = false
-                        while (!queued) {
-                            drainEncoder(false)
-                            val inIdx = codec.dequeueInputBuffer(10_000)
-                            if (inIdx >= 0) {
-                                val image = codec.getInputImage(inIdx)
-                                val ptsUs = frameIndex.toLong() * 1_000_000L / fps.toLong()
-                                if (image != null) {
-                                    fillYuvImageFromBitmap(image, composed, argbScratch)
-                                    val bufferSize = width * height * 3 / 2
-                                    codec.queueInputBuffer(inIdx, 0, bufferSize, ptsUs, 0)
-                                } else {
-                                    val inBuf = codec.getInputBuffer(inIdx)
-                                    if (inBuf != null) {
-                                        val nv12 = bitmapToNv12(composed, argbScratch)
-                                        inBuf.clear()
-                                        inBuf.put(nv12)
-                                        codec.queueInputBuffer(inIdx, 0, nv12.size, ptsUs, 0)
+                            var queued = false
+                            var queueAttempts = 0
+                            while (!queued && queueAttempts < 400) {
+                                coroutineContext.ensureActive()
+                                queueAttempts++
+                                drainEncoder(activeCodec, activeMuxer, false)
+                                val inIdx = activeCodec.dequeueInputBuffer(10_000)
+                                if (inIdx >= 0) {
+                                    val image = runCatching { activeCodec.getInputImage(inIdx) }.getOrNull()
+                                    val ptsUs = frameIndex.toLong() * 1_000_000L / fps.toLong()
+                                    if (image != null) {
+                                        fillYuvImageFromBitmap(image, composed, argbScratch)
+                                        val bufLimit = runCatching { activeCodec.getInputBuffer(inIdx)?.capacity() }.getOrNull()
+                                        val minYuv = stride * sliceHeight * 3 / 2
+                                        val bufferSize = if (bufLimit != null && bufLimit >= minYuv) minYuv else (width * height * 3 / 2)
+                                        activeCodec.queueInputBuffer(inIdx, 0, bufferSize, ptsUs, 0)
+                                        queued = true
+                                    } else {
+                                        val inBuf = activeCodec.getInputBuffer(inIdx)
+                                        if (inBuf != null) {
+                                            val planar = negotiatedColor == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+                                            val yuv = bitmapToYuv(composed, argbScratch, stride, sliceHeight, planar)
+                                            val writeSize = yuv.size.coerceAtMost(inBuf.capacity())
+                                            inBuf.clear()
+                                            inBuf.put(yuv, 0, writeSize)
+                                            activeCodec.queueInputBuffer(inIdx, 0, writeSize, ptsUs, 0)
+                                            queued = true
+                                        } else {
+                                            activeCodec.queueInputBuffer(inIdx, 0, 0, ptsUs, 0)
+                                            queued = true
+                                        }
                                     }
                                 }
-                                queued = true
                             }
+                            if (!queued) error("Video encoder timed out")
+                        } finally {
+                            if (rawBmp != null && !rawBmp.isRecycled) rawBmp.recycle()
+                            composed?.recycle()
                         }
-                        composed.recycle()
 
                         val rendered = frameIndex + 1
                         if (rendered % 3 == 0 || rendered == totalFrames) {
@@ -182,15 +240,24 @@ class Mp4VideoExporter(
                     }
                 }
 
-                drainEncoder(true)
+                drainEncoder(activeCodec, activeMuxer, true)
+                if (!muxerStarted) error("Video encoder produced no output")
             } catch (t: Throwable) {
-                tempMp4.delete()
+                exportFailed = true
                 throw t
             } finally {
-                runCatching { codec.stop() }
-                runCatching { codec.release() }
-                runCatching { if (muxerStarted) muxer.stop() }
-                runCatching { muxer.release() }
+                layerImageCache.values.forEach { if (!it.isRecycled) it.recycle() }
+                layerImageCache.clear()
+                runCatching { codec?.stop() }
+                runCatching { codec?.release() }
+                runCatching { if (muxerStarted) muxer?.stop() }
+                runCatching { muxer?.release() }
+                if (exportFailed) tempMp4.delete()
+            }
+
+            if (!tempMp4.isFile || tempMp4.length() <= 0L) {
+                tempMp4.delete()
+                error("Exported MP4 file is empty")
             }
 
             if (outputMp4.exists()) outputMp4.delete()
@@ -199,6 +266,40 @@ class Mp4VideoExporter(
                 tempMp4.delete()
             }
             outputMp4
+        }
+    }
+
+    private fun createAndConfigureAvcEncoder(format: MediaFormat, width: Int, height: Int): MediaCodec {
+        val candidates = mutableListOf<String>()
+        val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        for (info in list.codecInfos) {
+            if (!info.isEncoder) continue
+            if (info.supportedTypes.none { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) }) continue
+            val caps = runCatching { info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC) }.getOrNull() ?: continue
+            val vc = caps.videoCapabilities
+            if (vc == null || vc.isSizeSupported(width, height)) {
+                candidates += info.name
+            }
+        }
+        var lastError: Throwable? = null
+        for (name in candidates) {
+            var attempt: MediaCodec? = null
+            try {
+                attempt = MediaCodec.createByCodecName(name)
+                attempt.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                return attempt
+            } catch (t: Throwable) {
+                lastError = t
+                runCatching { attempt?.release() }
+            }
+        }
+        val fallback = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        try {
+            fallback.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            return fallback
+        } catch (t: Throwable) {
+            runCatching { fallback.release() }
+            throw lastError ?: t
         }
     }
 
@@ -248,26 +349,48 @@ class Mp4VideoExporter(
         }
     }
 
-    private fun bitmapToNv12(bitmap: Bitmap, argb: IntArray): ByteArray {
+    private fun bitmapToYuv(
+        bitmap: Bitmap,
+        argb: IntArray,
+        stride: Int,
+        sliceHeight: Int,
+        planarI420: Boolean,
+    ): ByteArray {
         val w = bitmap.width
         val h = bitmap.height
         bitmap.getPixels(argb, 0, w, 0, 0, w, h)
-        val yuv = ByteArray(w * h * 3 / 2)
-        var yIndex = 0
-        var uvIndex = w * h
+        val yPlaneSize = stride * sliceHeight
+        val yuv = ByteArray(yPlaneSize * 3 / 2)
+        val uvStride = stride / 2
+        val uPlaneOffset = yPlaneSize
+        val vPlaneOffset = yPlaneSize + (stride * sliceHeight) / 4
+
         for (j in 0 until h) {
+            val yRow = j * stride
+            val uvRow = j shr 1
             for (i in 0 until w) {
                 val c = argb[j * w + i]
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
                 val yVal = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
-                yuv[yIndex++] = yVal.coerceIn(0, 255).toByte()
-                if ((j and 1) == 0 && (i and 1) == 0 && uvIndex + 1 < yuv.size) {
+                yuv[yRow + i] = yVal.coerceIn(0, 255).toByte()
+                if ((j and 1) == 0 && (i and 1) == 0) {
                     val uVal = ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
                     val vVal = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
-                    yuv[uvIndex++] = uVal.coerceIn(0, 255).toByte()
-                    yuv[uvIndex++] = vVal.coerceIn(0, 255).toByte()
+                    val uvCol = i shr 1
+                    if (planarI420) {
+                        val uIdx = uPlaneOffset + uvRow * uvStride + uvCol
+                        val vIdx = vPlaneOffset + uvRow * uvStride + uvCol
+                        if (uIdx < yuv.size) yuv[uIdx] = uVal.coerceIn(0, 255).toByte()
+                        if (vIdx < yuv.size) yuv[vIdx] = vVal.coerceIn(0, 255).toByte()
+                    } else {
+                        val uvIdx = yPlaneSize + uvRow * stride + uvCol * 2
+                        if (uvIdx + 1 < yuv.size) {
+                            yuv[uvIdx] = uVal.coerceIn(0, 255).toByte()
+                            yuv[uvIdx + 1] = vVal.coerceIn(0, 255).toByte()
+                        }
+                    }
                 }
             }
         }

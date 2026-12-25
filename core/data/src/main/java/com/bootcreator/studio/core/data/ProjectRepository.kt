@@ -14,19 +14,21 @@ class ProjectRepository(context: Context) {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        coerceInputValues = true
     }
 
     val recentProjects: Flow<List<SavedProjectEntity>> = dao.observeSavedProjects()
 
     suspend fun autosave(snapshot: StudioProjectSnapshot) = withContext(Dispatchers.IO) {
         if (snapshot.projectId.isBlank() || snapshot.sources.isEmpty()) return@withContext
+        val encoded = runCatching { json.encodeToString(snapshot) }.getOrNull() ?: return@withContext
         dao.upsertSavedProject(
             SavedProjectEntity(
                 id = snapshot.projectId,
                 name = snapshot.projectName.ifBlank { snapshot.output.name },
-                snapshotJson = json.encodeToString(snapshot),
+                snapshotJson = encoded,
                 sourceCount = snapshot.sources.size,
-                durationSec = snapshot.totalDurationSec,
+                durationSec = snapshot.totalDurationSec.takeIf { it.isFinite() } ?: 0f,
                 updatedAtMs = System.currentTimeMillis(),
             )
         )

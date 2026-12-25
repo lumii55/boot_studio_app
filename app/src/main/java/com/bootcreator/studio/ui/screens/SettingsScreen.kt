@@ -1,5 +1,8 @@
 package com.bootcreator.studio.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.HealthAndSafety
@@ -53,8 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.net.URLEncoder
 import com.bootcreator.studio.BuildConfig
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.data.BasAppSettings
@@ -236,6 +242,8 @@ fun SettingsScreen(
             }
         }
 
+        val context = LocalContext.current
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(BasRadius.Lg),
@@ -272,6 +280,32 @@ fun SettingsScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.settings_replay_intro))
                     }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val issueBody = buildString {
+                            appendLine("### Describe the issue")
+                            appendLine()
+                            appendLine("### Device & App Info")
+                            appendLine("- App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                            appendLine("- Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                            appendLine("- Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                            appendLine("- Root mode: ${state.moduleStatus.rootGranted} (${state.moduleStatus.rootManager.displayName})")
+                            appendLine("- Module: ${state.moduleStatus.installedVersion ?: "not installed"}")
+                        }
+                        val encodedBody = runCatching { URLEncoder.encode(issueBody, "UTF-8") }.getOrDefault("")
+                        val url = "https://github.com/lumii55/boot_studio_module/issues/new?body=$encodedBody"
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.BugReport, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_report_issue))
                 }
             }
         }
@@ -373,9 +407,9 @@ fun SettingsScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(t.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (t.globalPresent) StatusPill("System", BasColors.Success)
-                                    if (t.moduleOverlay) StatusPill("Overlay", BasColors.Accent)
-                                    if (t.stockBackup) StatusPill("Backup", BasColors.Accent2)
+                                    if (t.globalPresent) StatusPill(stringResource(R.string.probe_pill_system), BasColors.Success)
+                                    if (t.moduleOverlay) StatusPill(stringResource(R.string.probe_pill_overlay), BasColors.Accent)
+                                    if (t.stockBackup) StatusPill(stringResource(R.string.probe_pill_backup), BasColors.Accent2)
                                 }
                             }
                         }

@@ -60,8 +60,8 @@ class UpdaterEngine {
         if (!manifestUrl.startsWith("https://")) {
             return@withContext UpdateCheckResult.Error("Only HTTPS update sources are allowed")
         }
-        try {
-            val conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
+        val conn = try {
+            (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
@@ -69,13 +69,24 @@ class UpdaterEngine {
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "BootAnimationStudio-Updater/2")
             }
+        } catch (t: Throwable) {
+            return@withContext UpdateCheckResult.Error(t.message ?: "Network error")
+        }
+        try {
             val code = conn.responseCode
             if (code !in 200..299) {
-                conn.disconnect()
                 return@withContext UpdateCheckResult.Error("HTTP $code")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val body = conn.inputStream.bufferedReader().use { reader ->
+                val sb = StringBuilder()
+                val buf = CharArray(4096)
+                while (sb.length < 256_000) {
+                    val n = reader.read(buf)
+                    if (n <= 0) break
+                    sb.append(buf, 0, n)
+                }
+                sb.toString()
+            }
             val manifest = json.decodeFromString<UpdateManifest>(body)
             evaluateManifest(
                 manifest = manifest,
@@ -85,6 +96,8 @@ class UpdaterEngine {
             )
         } catch (t: Throwable) {
             UpdateCheckResult.Error(t.message ?: "Network error")
+        } finally {
+            conn.disconnect()
         }
     }
 
@@ -94,10 +107,14 @@ class UpdaterEngine {
         expectedSha256: String,
         onProgress: (Float) -> Unit = {},
     ): Result<File> = withContext(Dispatchers.IO) {
+        val tempFile = File(destination.parentFile ?: File("."), "${destination.name}.tmp")
         runCatching {
             require(url.startsWith("https://")) { "Only HTTPS downloads are allowed" }
+            val normalizedExpected = expectedSha256.trim().lowercase()
+            require(normalizedExpected.length == 64 && normalizedExpected.all { it in '0'..'9' || it in 'a'..'f' }) {
+                "Missing or invalid SHA-256 checksum"
+            }
             destination.parentFile?.mkdirs()
-            val tempFile = File(destination.parentFile, "${destination.name}.tmp")
             if (tempFile.exists()) tempFile.delete()
 
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -107,20 +124,24 @@ class UpdaterEngine {
                 readTimeout = 30_000
                 setRequestProperty("User-Agent", "BootAnimationStudio-Updater/2")
             }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                conn.disconnect()
-                error("Download failed with HTTP $code")
-            }
-            val totalBytes = conn.contentLengthLong
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
 
             try {
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    error("Download failed with HTTP $code")
+                }
+                val totalBytes = conn.contentLengthLong
                 conn.inputStream.use { input ->
                     tempFile.outputStream().buffered().use { output ->
                         val buffer = ByteArray(16_384)
                         while (true) {
+                            kotlinx.coroutines.currentCoroutineContext().let { ctx ->
+                                if (!ctx[kotlinx.coroutines.Job]?.isActive.let { it ?: true }) {
+                                    throw kotlinx.coroutines.CancellationException()
+                                }
+                            }
                             val count = input.read(buffer)
                             if (count <= 0) break
                             digest.update(buffer, 0, count)
@@ -137,7 +158,7 @@ class UpdaterEngine {
             }
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (expectedSha256.isNotBlank() && !actualSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+            if (actualSha != normalizedExpected) {
                 tempFile.delete()
                 error("Downloaded file checksum mismatch")
             }
@@ -149,6 +170,8 @@ class UpdaterEngine {
             }
             onProgress(1f)
             destination
+        }.onFailure {
+            tempFile.delete()
         }
     }
 

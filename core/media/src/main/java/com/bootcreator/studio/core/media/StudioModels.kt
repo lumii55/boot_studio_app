@@ -38,6 +38,13 @@ enum class PartAudioMode {
 }
 
 @Serializable
+enum class AudioFadeCurve {
+    LINEAR,
+    SMOOTH,
+    EXPONENTIAL,
+}
+
+@Serializable
 data class StudioPart(
     val id: String,
     val folder: String,
@@ -52,6 +59,8 @@ data class StudioPart(
     val audioFilePath: String? = null,
     val audioFadeInSec: Float = 0f,
     val audioFadeOutSec: Float = 0f,
+    val audioFadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
+    val audioGainDb: Float = 0f,
 )
 
 @Serializable
@@ -195,14 +204,20 @@ data class SimpleAudioConfig(
     val introFilePath: String? = null,
     val introFadeInSec: Float = 0f,
     val introFadeOutSec: Float = 0f,
+    val introFadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
+    val introGainDb: Float = 0f,
     val loopMode: PartAudioMode = PartAudioMode.NONE,
     val loopFilePath: String? = null,
     val loopFadeInSec: Float = 0f,
     val loopFadeOutSec: Float = 0f,
+    val loopFadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
+    val loopGainDb: Float = 0f,
     val outroMode: PartAudioMode = PartAudioMode.NONE,
     val outroFilePath: String? = null,
     val outroFadeInSec: Float = 0f,
     val outroFadeOutSec: Float = 0f,
+    val outroFadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
+    val outroGainDb: Float = 0f,
 )
 
 @Serializable

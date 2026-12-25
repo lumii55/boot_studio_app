@@ -71,8 +71,11 @@ if [ -d "$OLDMOD" ] && [ "$OLDMOD" != "$MODPATH" ]; then
             [ -n "$TARGET_PATH" ] || continue
             is_valid_bootanimation_path "$TARGET_PATH" || continue
 
-            SOURCE="$OLDMOD$TARGET_PATH"
-            DESTINATION="$MODPATH$TARGET_PATH"
+            SOURCE="$(overlay_path_for_target "$OLDMOD" "$TARGET_PATH")"
+            if [ ! -f "$SOURCE" ] && [ -f "$OLDMOD$TARGET_PATH" ]; then
+                SOURCE="$OLDMOD$TARGET_PATH"
+            fi
+            DESTINATION="$(overlay_path_for_target "$MODPATH" "$TARGET_PATH")"
 
             if [ -f "$SOURCE" ]; then
                 mkdir -p "$(dirname "$DESTINATION")"

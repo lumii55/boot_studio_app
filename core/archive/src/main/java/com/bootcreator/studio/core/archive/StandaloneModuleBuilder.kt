@@ -45,35 +45,52 @@ object StandaloneModuleBuilder {
             ui_print "- Installing $safeName"
             ANIM_SRC="${'$'}MODPATH/bootanimation.zip"
             FOUND=0
-            for TARGET in /apex/com.android.bootanimation/etc/bootanimation.zip /product/media/bootanimation.zip /oem/media/bootanimation.zip /system_ext/media/bootanimation.zip /vendor/media/bootanimation.zip /odm/media/bootanimation.zip /system/media/bootanimation.zip; do
+            for TARGET in /product/media/bootanimation.zip /system_ext/media/bootanimation.zip /vendor/media/bootanimation.zip /odm/media/bootanimation.zip /system/media/bootanimation.zip /system/media/theme/bootanimation.zip /system/etc/media/bootanimation.zip /custom/media/bootanimation.zip /oem/media/bootanimation.zip; do
                 if [ -f "${'$'}TARGET" ]; then
-                    mkdir -p "${'$'}MODPATH$(dirname "${'$'}TARGET")"
-                    cp -f "${'$'}ANIM_SRC" "${'$'}MODPATH${'$'}TARGET"
-                    chmod 644 "${'$'}MODPATH${'$'}TARGET"
+                    case "${'$'}TARGET" in
+                        /system/*) DEST="${'$'}MODPATH${'$'}TARGET" ;;
+                        /product/*|/vendor/*|/system_ext/*|/odm/*) DEST="${'$'}MODPATH/system${'$'}TARGET" ;;
+                        *) DEST="${'$'}MODPATH${'$'}TARGET" ;;
+                    esac
+                    mkdir -p "$(dirname "${'$'}DEST")"
+                    cp -f "${'$'}ANIM_SRC" "${'$'}DEST"
+                    chmod 644 "${'$'}DEST"
                     FOUND=1
                 fi
             done
             if [ "${'$'}FOUND" -eq 0 ]; then
-                mkdir -p "${'$'}MODPATH/system/media" "${'$'}MODPATH/product/media"
+                mkdir -p "${'$'}MODPATH/system/media" "${'$'}MODPATH/system/product/media"
                 cp -f "${'$'}ANIM_SRC" "${'$'}MODPATH/system/media/bootanimation.zip"
-                cp -f "${'$'}ANIM_SRC" "${'$'}MODPATH/product/media/bootanimation.zip"
-                chmod 644 "${'$'}MODPATH/system/media/bootanimation.zip" "${'$'}MODPATH/product/media/bootanimation.zip"
+                cp -f "${'$'}ANIM_SRC" "${'$'}MODPATH/system/product/media/bootanimation.zip"
+                chmod 644 "${'$'}MODPATH/system/media/bootanimation.zip" "${'$'}MODPATH/system/product/media/bootanimation.zip"
             fi
             rm -f "${'$'}ANIM_SRC"
             ui_print "- Done! Reboot to enjoy your boot animation."
         """.trimIndent() + "\n"
 
         outputModuleZip.parentFile?.mkdirs()
-        StoredZipWriter(outputModuleZip).use { writer ->
-            writer.addDeflatedBytes("META-INF/com/google/android/update-binary", updateBinary.toByteArray(Charsets.UTF_8))
-            writer.addDeflatedBytes("META-INF/com/google/android/updater-script", "#MAGISK\n".toByteArray(Charsets.UTF_8))
-            writer.addDeflatedBytes("module.prop", moduleProp.toByteArray(Charsets.UTF_8))
-            writer.addDeflatedBytes("customize.sh", customizeSh.toByteArray(Charsets.UTF_8))
-            if (hasAudio) {
-                val sysProp = "persist.sys.bootanim.play_sound=1\nro.bootanim.set_volume=1\n"
-                writer.addDeflatedBytes("system.prop", sysProp.toByteArray(Charsets.UTF_8))
+        val tempFile = File(outputModuleZip.parentFile, "${outputModuleZip.name}.tmp")
+        if (tempFile.exists()) tempFile.delete()
+        try {
+            StoredZipWriter(tempFile).use { writer ->
+                writer.addDeflatedBytes("META-INF/com/google/android/update-binary", updateBinary.toByteArray(Charsets.UTF_8))
+                writer.addDeflatedBytes("META-INF/com/google/android/updater-script", "#MAGISK\n".toByteArray(Charsets.UTF_8))
+                writer.addDeflatedBytes("module.prop", moduleProp.toByteArray(Charsets.UTF_8))
+                writer.addDeflatedBytes("customize.sh", customizeSh.toByteArray(Charsets.UTF_8))
+                if (hasAudio) {
+                    val sysProp = "persist.sys.bootanim.play_sound=1\nro.bootanim.set_volume=1\n"
+                    writer.addDeflatedBytes("system.prop", sysProp.toByteArray(Charsets.UTF_8))
+                }
+                writer.addDeflatedFile("bootanimation.zip", bootAnimationZip)
             }
-            writer.addDeflatedFile("bootanimation.zip", bootAnimationZip)
+            if (outputModuleZip.exists()) outputModuleZip.delete()
+            if (!tempFile.renameTo(outputModuleZip)) {
+                tempFile.copyTo(outputModuleZip, overwrite = true)
+                tempFile.delete()
+            }
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
         }
         return outputModuleZip
     }

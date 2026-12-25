@@ -17,16 +17,19 @@ if [ -f "$COMPAT_FLAG" ] && saved_paths_are_valid "$CACHE_FILE"; then
     while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         [ -n "$TARGET_PATH" ] || continue
         is_valid_bootanimation_path "$TARGET_PATH" || continue
-        CUSTOM_FILE="$MODDIR$TARGET_PATH"
+        CUSTOM_FILE="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+        if [ ! -f "$CUSTOM_FILE" ] && [ -f "$MODDIR$TARGET_PATH" ]; then
+            CUSTOM_FILE="$MODDIR$TARGET_PATH"
+        fi
         if [ -f "$CUSTOM_FILE" ] && [ -f "$TARGET_PATH" ]; then
             BACKUP_PATH="$MODDIR/backup$TARGET_PATH"
-            if [ ! -f "$BACKUP_PATH" ]; then
+            if [ ! -f "$BACKUP_PATH" ] && ! cmp -s "$CUSTOM_FILE" "$TARGET_PATH" 2>/dev/null; then
                 mkdir -p "$(dirname "$BACKUP_PATH")"
                 if cp "$TARGET_PATH" "$BACKUP_PATH"; then
                     chmod 600 "$BACKUP_PATH" 2>/dev/null || true
                 fi
             fi
-            if mount --bind "$CUSTOM_FILE" "$TARGET_PATH" 2>/dev/null; then
+            if mount -o bind "$CUSTOM_FILE" "$TARGET_PATH" 2>/dev/null; then
                 chcon u:object_r:system_file:s0 "$TARGET_PATH" 2>/dev/null || true
                 COMPAT_BOUND=$((COMPAT_BOUND + 1))
             fi
@@ -97,7 +100,8 @@ fi
 while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
     [ -n "$TARGET_PATH" ] || continue
     is_valid_bootanimation_path "$TARGET_PATH" || continue
-    if [ -f "$TARGET_PATH" ]; then
+    OVERLAY_FILE="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+    if [ -f "$TARGET_PATH" ] && [ ! -f "$OVERLAY_FILE" ] && [ ! -f "$MODDIR$TARGET_PATH" ]; then
         BACKUP_PATH="$MODDIR/backup$TARGET_PATH"
         if [ ! -f "$BACKUP_PATH" ]; then
             mkdir -p "$(dirname "$BACKUP_PATH")"

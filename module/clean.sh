@@ -17,11 +17,12 @@ while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         exit 1
     fi
     umount "$TARGET_PATH" 2>/dev/null || true
-    rm -f "$MODDIR$TARGET_PATH"
+    OVERLAY_FILE="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+    rm -f "$OVERLAY_FILE" "$MODDIR$TARGET_PATH"
 done < "$CACHE_FILE"
 
-rm -f "$MODDIR/system.prop"
+rm -f "$MODDIR/system.prop" "$MODDIR/automation/current_boot.tsv" "$MODDIR/automation/next_boot.tsv"
 
-cmd notification post -t "✨ Boot Creator" "tag" "Animation removed! 🧹 Reboot to restore original!"
+cmd notification post -t "✨ Boot Creator" "tag" "Animation removed! 🧹 Reboot to restore original!" >/dev/null 2>&1 || true
 
 echo "Cleanup complete!"

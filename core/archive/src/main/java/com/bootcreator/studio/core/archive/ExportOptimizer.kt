@@ -25,7 +25,8 @@ object ExportOptimizer {
     ): ExportOptimizationPlan? {
         if (project.sources.isEmpty()) return null
         val baseline = CompatibilityAnalyzer.analyze(project, deviceResolution, qmgDetected)
-        if (baseline.estimatedSizeBytes < MIN_WORTHWHILE_BYTES && project.output.format == OutputImageFormat.JPEG && project.output.fps <= 30) {
+        val overFrameLimit = baseline.estimatedFrames > CompatibilityAnalyzer.MAX_FRAME_BUDGET
+        if (!overFrameLimit && baseline.estimatedSizeBytes < MIN_WORTHWHILE_BYTES && project.output.format == OutputImageFormat.JPEG && project.output.fps <= 30) {
             return null
         }
 
@@ -37,7 +38,7 @@ object ExportOptimizer {
 
         var estimate = CompatibilityAnalyzer.analyze(project.copy(output = candidate), deviceResolution, qmgDetected)
 
-        if (estimate.estimatedSizeBytes > TARGET_SIZE_BYTES && candidate.fps > 30) {
+        if ((estimate.estimatedSizeBytes > TARGET_SIZE_BYTES || estimate.estimatedFrames > CompatibilityAnalyzer.MAX_FRAME_BUDGET) && candidate.fps > 30) {
             candidate = candidate.copy(fps = 30)
             estimate = CompatibilityAnalyzer.analyze(project.copy(output = candidate), deviceResolution, qmgDetected)
         }
@@ -47,8 +48,13 @@ object ExportOptimizer {
             estimate = CompatibilityAnalyzer.analyze(project.copy(output = candidate), deviceResolution, qmgDetected)
         }
 
-        if (estimate.estimatedSizeBytes > TARGET_SIZE_BYTES && candidate.fps > 24) {
+        if ((estimate.estimatedSizeBytes > TARGET_SIZE_BYTES || estimate.estimatedFrames > CompatibilityAnalyzer.MAX_FRAME_BUDGET) && candidate.fps > 24) {
             candidate = candidate.copy(fps = 24)
+            estimate = CompatibilityAnalyzer.analyze(project.copy(output = candidate), deviceResolution, qmgDetected)
+        }
+
+        if (estimate.estimatedFrames > CompatibilityAnalyzer.MAX_FRAME_BUDGET && candidate.fps > 15) {
+            candidate = candidate.copy(fps = 15)
             estimate = CompatibilityAnalyzer.analyze(project.copy(output = candidate), deviceResolution, qmgDetected)
         }
 
@@ -67,7 +73,7 @@ object ExportOptimizer {
 
         if (candidate == project.output) return null
         val saved = (baseline.estimatedSizeBytes - estimate.estimatedSizeBytes).coerceAtLeast(0L)
-        if (saved <= 256L * 1024L) return null
+        if (!overFrameLimit && saved <= 256L * 1024L) return null
         val pct = ((saved.toDouble() / baseline.estimatedSizeBytes.coerceAtLeast(1L).toDouble()) * 100.0).roundToInt().coerceIn(1, 99)
 
         return ExportOptimizationPlan(

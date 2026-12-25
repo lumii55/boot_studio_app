@@ -50,7 +50,8 @@ CUSTOM_APPLIED=0
 if saved_paths_are_valid "$CACHE_FILE"; then
     while IFS= read -r P || [ -n "$P" ]; do
         [ -n "$P" ] || continue
-        if [ -f "$MODDIR$P" ]; then
+        OVERLAY_P="$(overlay_path_for_target "$MODDIR" "$P")"
+        if [ -f "$OVERLAY_P" ] || [ -f "$MODDIR$P" ]; then
             CUSTOM_APPLIED=1
             break
         fi
@@ -59,7 +60,11 @@ fi
 
 dir_kb() {
     if [ -d "$1" ]; then
-        du -sk "$1" 2>/dev/null | awk '{print $1 + 0}'
+        set -- $(du -sk "$1" 2>/dev/null)
+        case "$1" in
+            ''|*[!0-9]*) echo 0 ;;
+            *) echo "$1" ;;
+        esac
     else
         echo 0
     fi
@@ -99,8 +104,9 @@ echo "TOTAL_KB=$(dir_kb "$MODDIR")"
 if saved_paths_are_valid "$CACHE_FILE"; then
     while IFS= read -r P || [ -n "$P" ]; do
         [ -n "$P" ] || continue
+        OVERLAY_P="$(overlay_path_for_target "$MODDIR" "$P")"
         G=0; [ -f "$P" ] && G=1
-        O=0; [ -f "$MODDIR$P" ] && O=1
+        O=0; if [ -f "$OVERLAY_P" ] || [ -f "$MODDIR$P" ]; then O=1; fi
         B=0; [ -f "$MODDIR/backup$P" ] && B=1
         echo "TARGET=$P|$G|$O|$B"
     done < "$CACHE_FILE"

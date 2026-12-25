@@ -92,6 +92,7 @@ fun LibraryScreen(
     onPreviewHistory: (HistoryEntryEntity) -> Unit,
     onDeleteHistory: (HistoryEntryEntity) -> Unit,
     onAddHistoryToPlaylist: (Long, HistoryEntryEntity) -> Unit,
+    onOpenHistoryInStudio: (HistoryEntryEntity) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
     onDuplicatePlaylist: (Long, String) -> Unit,
@@ -99,6 +100,7 @@ fun LibraryScreen(
     onAddZipToPlaylist: (Long, Uri) -> Unit,
     onApplyPlaylistItem: (PlaylistItemEntity) -> Unit,
     onPreviewPlaylistItem: (PlaylistItemEntity) -> Unit,
+    onOpenPlaylistItemInStudio: (PlaylistItemEntity) -> Unit,
     onRemovePlaylistItem: (Long) -> Unit,
     onUseNextBoot: (String, String) -> Unit,
     onClearOverride: () -> Unit,
@@ -176,6 +178,7 @@ fun LibraryScreen(
                 onPreview = onPreviewHistory,
                 onDelete = onDeleteHistory,
                 onAddToPlaylist = onAddHistoryToPlaylist,
+                onOpenInStudio = onOpenHistoryInStudio,
                 onUseNextBoot = onUseNextBoot,
                 onAddToQueue = onAddToQueue,
             )
@@ -188,6 +191,7 @@ fun LibraryScreen(
                 onAddZipToPlaylist = onAddZipToPlaylist,
                 onApplyItem = onApplyPlaylistItem,
                 onPreviewItem = onPreviewPlaylistItem,
+                onOpenItemInStudio = onOpenPlaylistItemInStudio,
                 onRemoveItem = onRemovePlaylistItem,
                 onUseNextBoot = onUseNextBoot,
                 onAddToQueue = onAddToQueue,
@@ -241,6 +245,7 @@ private fun HistoryTabContent(
     onPreview: (HistoryEntryEntity) -> Unit,
     onDelete: (HistoryEntryEntity) -> Unit,
     onAddToPlaylist: (Long, HistoryEntryEntity) -> Unit,
+    onOpenInStudio: (HistoryEntryEntity) -> Unit,
     onUseNextBoot: (String, String) -> Unit,
     onAddToQueue: (String, String) -> Unit,
 ) {
@@ -402,6 +407,14 @@ private fun HistoryTabContent(
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_open_studio), color = MaterialTheme.colorScheme.onSurface) },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = BasColors.Accent) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onOpenInStudio(entry)
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_delete), color = BasColors.Danger) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = BasColors.Danger) },
                                     onClick = {
@@ -429,6 +442,7 @@ private fun PlaylistsTabContent(
     onAddZipToPlaylist: (Long, Uri) -> Unit,
     onApplyItem: (PlaylistItemEntity) -> Unit,
     onPreviewItem: (PlaylistItemEntity) -> Unit,
+    onOpenItemInStudio: (PlaylistItemEntity) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onUseNextBoot: (String, String) -> Unit,
     onAddToQueue: (String, String) -> Unit,
@@ -704,6 +718,9 @@ private fun PlaylistsTabContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 MetaLine("${item.width}×${item.height} · ${item.fps} FPS · ${formatBytes(item.sizeBytes)}")
+                                if (item.hasAudio) {
+                                    StatusPill(stringResource(R.string.badge_audio), BasColors.Warning)
+                                }
                             }
                             Button(
                                 onClick = { onApplyItem(item) },
@@ -738,6 +755,14 @@ private fun PlaylistsTabContent(
                                         onClick = {
                                             itemMenuOpen = false
                                             onPreviewItem(item)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_studio), color = MaterialTheme.colorScheme.onSurface) },
+                                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = BasColors.Accent) },
+                                        onClick = {
+                                            itemMenuOpen = false
+                                            onOpenItemInStudio(item)
                                         },
                                     )
                                     DropdownMenuItem(
@@ -786,10 +811,10 @@ private fun AutomationTabContent(
     onClearActivity: () -> Unit,
 ) {
     val cfg = state.rotationConfig
-    var enabled by remember(cfg) { mutableStateOf(cfg.enabled) }
-    var paused by remember(cfg) { mutableStateOf(cfg.paused) }
-    var playlistId by remember(cfg) { mutableStateOf(cfg.playlistId) }
-    var mode by remember(cfg) { mutableStateOf(cfg.mode) }
+    var enabled by remember(cfg.enabled, cfg.paused, cfg.playlistId, cfg.mode) { mutableStateOf(cfg.enabled) }
+    var paused by remember(cfg.enabled, cfg.paused, cfg.playlistId, cfg.mode) { mutableStateOf(cfg.paused) }
+    var playlistId by remember(cfg.enabled, cfg.paused, cfg.playlistId, cfg.mode) { mutableStateOf(cfg.playlistId) }
+    var mode by remember(cfg.enabled, cfg.paused, cfg.playlistId, cfg.mode) { mutableStateOf(cfg.mode) }
     var showClearQueueConfirm by remember { mutableStateOf(false) }
     var showClearActivityConfirm by remember { mutableStateOf(false) }
 
@@ -826,6 +851,42 @@ private fun AutomationTabContent(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val nextBoot = state.nextBootInfo
+        if (nextBoot != null && nextBoot.name.isNotBlank()) {
+            item(key = "next_boot_card") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(BasRadius.Lg),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StatusPill(
+                            text = stringResource(R.string.next_boot_card_title),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = nextBoot.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val srcLabel = localizeAutomationSource(nextBoot.source)
+                        val preparedTime = if (nextBoot.preparedAtMs > 0L) " · ${fmt.format(Date(nextBoot.preparedAtMs))}" else ""
+                        Text(
+                            text = "$srcLabel$preparedTime",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            }
+        }
+
         item(key = "rotation_card") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -940,7 +1001,7 @@ private fun AutomationTabContent(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             StatusPill(stringResource(R.string.override_badge), BasColors.Warning)
-                            Text(cfg.overrideName ?: "Override", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                            Text(cfg.overrideName ?: stringResource(R.string.override_badge), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                         }
                         IconButton(onClick = onClearOverride) {
                             Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_delete), tint = BasColors.Danger)
@@ -1016,10 +1077,10 @@ private fun AutomationTabContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(rec.name.ifBlank { rec.objectSha256.take(8) }, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                             val timeStr = if (rec.timestampMs > 0L) fmt.format(Date(rec.timestampMs)) else ""
-                            MetaLine("${rec.source} · $timeStr")
+                            MetaLine("${localizeAutomationSource(rec.source)} · $timeStr")
                         }
                         StatusPill(
-                            text = rec.status,
+                            text = localizeActivityStatus(rec.status),
                             color = if (rec.status == "completed") BasColors.Success else BasColors.Warning,
                         )
                     }
@@ -1027,6 +1088,22 @@ private fun AutomationTabContent(
             }
         }
     }
+}
+
+@Composable
+private fun localizeAutomationSource(source: String): String = when (source.lowercase()) {
+    "override" -> stringResource(R.string.override_badge)
+    "queue" -> stringResource(R.string.auto_source_queue)
+    "rotation" -> stringResource(R.string.auto_source_rotation)
+    else -> source
+}
+
+@Composable
+private fun localizeActivityStatus(status: String): String = when (status.lowercase()) {
+    "completed" -> stringResource(R.string.auto_status_completed)
+    "missing_object" -> stringResource(R.string.msg_file_not_found)
+    "inject_failed" -> stringResource(R.string.msg_action_failed)
+    else -> status
 }
 
 @Composable

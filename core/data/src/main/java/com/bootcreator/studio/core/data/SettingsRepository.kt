@@ -16,7 +16,11 @@ private val Context.basSettingsDataStore: DataStore<Preferences> by preferencesD
 
 class SettingsRepository(private val context: Context) {
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        coerceInputValues = true
+    }
 
     val settings: Flow<BasAppSettings> = context.basSettingsDataStore.data.map { prefs ->
         val rawProfiles = prefs[KEY_CUSTOM_PROFILES]
@@ -67,9 +71,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun saveCustomProfile(profile: CustomExportProfile) {
         context.basSettingsDataStore.edit { prefs ->
-            val current = prefs[KEY_CUSTOM_PROFILES]?.let {
-                runCatching { json.decodeFromString<List<CustomExportProfile>>(it) }.getOrNull()
-            }.orEmpty()
+            val raw = prefs[KEY_CUSTOM_PROFILES]
+            val current = if (raw.isNullOrBlank()) {
+                emptyList()
+            } else {
+                runCatching { json.decodeFromString<List<CustomExportProfile>>(raw) }.getOrNull()
+                    ?: return@edit
+            }
             val updated = (current.filterNot { it.id == profile.id } + profile).takeLast(12)
             prefs[KEY_CUSTOM_PROFILES] = json.encodeToString(updated)
         }
@@ -77,9 +85,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun deleteCustomProfile(id: String) {
         context.basSettingsDataStore.edit { prefs ->
-            val current = prefs[KEY_CUSTOM_PROFILES]?.let {
-                runCatching { json.decodeFromString<List<CustomExportProfile>>(it) }.getOrNull()
-            }.orEmpty()
+            val raw = prefs[KEY_CUSTOM_PROFILES]
+            val current = if (raw.isNullOrBlank()) {
+                emptyList()
+            } else {
+                runCatching { json.decodeFromString<List<CustomExportProfile>>(raw) }.getOrNull()
+                    ?: return@edit
+            }
             prefs[KEY_CUSTOM_PROFILES] = json.encodeToString(current.filterNot { it.id == id })
         }
     }

@@ -1,6 +1,8 @@
 package com.bootcreator.studio.ui.components
 
 import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +35,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.bootcreator.studio.R
 import com.bootcreator.studio.core.media.FrameCompositor
 import com.bootcreator.studio.core.media.MediaFrameSession
+import com.bootcreator.studio.core.media.PartAudioMode
 import com.bootcreator.studio.core.media.SourceMediaType
 import com.bootcreator.studio.core.media.StudioPart
 import com.bootcreator.studio.core.media.StudioProjectSnapshot
@@ -56,6 +62,10 @@ private data class SimSegment(
     val label: String,
     val startSec: Float,
     val endSec: Float,
+    val pauseFrames: Int,
+    val sourceId: String?,
+    val backgroundHex: String?,
+    val playVideoAudio: Boolean,
 )
 
 @Composable
@@ -71,7 +81,8 @@ fun BootSimulatorDialog(
     val segments = remember(parts, introLabel, loopLabel, outroLabel) {
         buildList {
             for (part in parts) {
-                val repeats = if (part.count <= 0) 2 else part.count.coerceIn(1, 3)
+                val isInfinite = part.count <= 0
+                val repeats = if (isInfinite) 2 else part.count.coerceIn(1, 3)
                 val baseLabel = when (part.id) {
                     "simple_intro" -> introLabel
                     "simple_loop" -> loopLabel
@@ -79,22 +90,55 @@ fun BootSimulatorDialog(
                     else -> part.folder
                 }
                 for (r in 1..repeats) {
-                    val label = if (repeats > 1) "$baseLabel ($r/$repeats)" else baseLabel
-                    add(SimSegment(label, part.startSec, part.endSec))
+                    val label = when {
+                        isInfinite -> "$baseLabel ($r/$repeats ∞)"
+                        repeats > 1 -> "$baseLabel ($r/$repeats)"
+                        else -> baseLabel
+                    }
+                    add(
+                        SimSegment(
+                            label = label,
+                            startSec = part.startSec,
+                            endSec = part.endSec,
+                            pauseFrames = part.pause.coerceAtLeast(0),
+                            sourceId = part.sourceId,
+                            backgroundHex = part.backgroundHex,
+                            playVideoAudio = part.audioMode == PartAudioMode.VIDEO,
+                        )
+                    )
                 }
             }
         }
     }
 
     var runCounter by remember { mutableIntStateOf(0) }
+    var paused by remember { mutableStateOf(false) }
+    val latestPaused by rememberUpdatedState(paused)
     var simTimeSec by remember { mutableFloatStateOf(segments.firstOrNull()?.startSec ?: 0f) }
+    var currentSegIndex by remember { mutableIntStateOf(0) }
     var currentPhaseLabel by remember { mutableStateOf(segments.firstOrNull()?.label ?: "") }
+    var inPauseHold by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     var fallbackBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val session = remember { MediaFrameSession() }
 
+    val currentSegment = segments.getOrNull(currentSegIndex)
+    val activeSources = remember(project.sources, currentSegment?.sourceId) {
+        val specific = currentSegment?.sourceId?.let { id -> project.sources.firstOrNull { it.id == id } }
+        if (specific != null) listOf(specific) else project.sources
+    }
+    val activeTotalDur = remember(activeSources) {
+        activeSources.sumOf { it.durationSec.toDouble() }.toFloat().coerceAtLeast(0.1f)
+    }
+    val activeSlice = remember(activeSources, simTimeSec) { resolveActiveSourceSlice(activeSources, simTimeSec) }
+    val isVideoActive = activeSlice?.source?.type == SourceMediaType.VIDEO
+    val activeBgColor = remember(currentSegment?.backgroundHex) {
+        Color(FrameCompositor.parseBackgroundHex(currentSegment?.backgroundHex))
+    }
+
     DisposableEffect(Unit) {
         onDispose {
+            fallbackBitmap = null
             session.close()
         }
     }
@@ -105,39 +149,82 @@ fun BootSimulatorDialog(
             return@LaunchedEffect
         }
         finished = false
+        paused = false
+        inPauseHold = false
         val fps = project.output.fps.coerceIn(12, 60)
         val stepMs = (1000L / fps).coerceAtLeast(16L)
-        val stepSec = stepMs / 1000f
 
-        for (seg in segments) {
+        for ((idx, seg) in segments.withIndex()) {
+            currentSegIndex = idx
             currentPhaseLabel = seg.label
+            inPauseHold = false
+            val segSources = seg.sourceId?.let { id ->
+                project.sources.firstOrNull { it.id == id }?.let { listOf(it) }
+            } ?: project.sources
+            val segBg = FrameCompositor.parseBackgroundHex(seg.backgroundHex)
             var t = seg.startSec
+            simTimeSec = t
+            var lastClockMs = SystemClock.elapsedRealtime()
+            var lastStaticSourceId: String? = null
+
             while (isActive && t <= seg.endSec) {
-                simTimeSec = t
-                val active = resolveActiveSourceSlice(project.sources, t)
-                if (active != null && active.source.type != SourceMediaType.VIDEO) {
-                    val bmp = withContext(Dispatchers.IO) {
-                        val ratio = project.output.width.toFloat() / project.output.height.coerceAtLeast(1).toFloat()
-                        val previewH = 480
-                        val previewW = (previewH * ratio).toInt().coerceIn(160, 640)
-                        val raw = session.extractMasterFrame(project.sources, t, maxDimension = 640, exact = false)
-                        val composed = FrameCompositor.composeFrame(
-                            sourceBitmap = raw,
-                            outWidth = previewW,
-                            outHeight = previewH,
-                            framingMode = project.output.framingMode,
-                            focusX = project.output.focusX,
-                            focusY = project.output.focusY,
-                            layers = emptyList(),
-                            timeSec = t,
-                        )
-                        raw?.recycle()
-                        composed
+                if (latestPaused) {
+                    delay(40L)
+                    lastClockMs = SystemClock.elapsedRealtime()
+                    continue
+                }
+                val slice = resolveActiveSourceSlice(segSources, t)
+                if (slice != null && slice.source.type != SourceMediaType.VIDEO) {
+                    val isStaticImage = slice.source.type == SourceMediaType.IMAGE
+                    if (!isStaticImage || lastStaticSourceId != slice.source.id || fallbackBitmap == null) {
+                        val bmp = withContext(Dispatchers.IO) {
+                            val ratio = project.output.width.toFloat() / project.output.height.coerceAtLeast(1).toFloat()
+                            val previewH = 480
+                            val previewW = (previewH * ratio).toInt().coerceIn(160, 640)
+                            val raw = session.extractMasterFrame(segSources, t, maxDimension = 640, exact = false)
+                            try {
+                                FrameCompositor.composeFrame(
+                                    sourceBitmap = raw,
+                                    outWidth = previewW,
+                                    outHeight = previewH,
+                                    framingMode = project.output.framingMode,
+                                    focusX = project.output.focusX,
+                                    focusY = project.output.focusY,
+                                    layers = emptyList(),
+                                    timeSec = t,
+                                    backgroundColor = segBg,
+                                )
+                            } finally {
+                                raw?.recycle()
+                            }
+                        }
+                        fallbackBitmap = bmp
+                        lastStaticSourceId = if (isStaticImage) slice.source.id else null
                     }
-                    fallbackBitmap = bmp
                 }
                 delay(stepMs)
-                t += stepSec
+                val now = SystemClock.elapsedRealtime()
+                val elapsedSec = ((now - lastClockMs).coerceIn(0L, 200L)) / 1000f
+                lastClockMs = now
+                if (!latestPaused) {
+                    t += elapsedSec
+                    simTimeSec = t.coerceAtMost(seg.endSec)
+                }
+            }
+
+            if (seg.pauseFrames > 0) {
+                inPauseHold = true
+                var remainingMs = (seg.pauseFrames * 1000L / fps).coerceAtMost(10_000L)
+                while (isActive && remainingMs > 0L) {
+                    if (!latestPaused) {
+                        val sliceMs = remainingMs.coerceAtMost(40L)
+                        delay(sliceMs)
+                        remainingMs -= sliceMs
+                    } else {
+                        delay(40L)
+                    }
+                }
+                inPauseHold = false
             }
         }
         finished = true
@@ -160,11 +247,11 @@ fun BootSimulatorDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 StudioPreviewStage(
-                    sources = project.sources,
+                    sources = activeSources,
                     playheadSec = simTimeSec,
-                    totalDurationSec = project.totalDurationSec.coerceAtLeast(0.1f),
-                    isPlaying = false,
-                    muted = true,
+                    totalDurationSec = activeTotalDur,
+                    isPlaying = isVideoActive && !paused && !finished && !inPauseHold,
+                    muted = !(currentSegment?.playVideoAudio ?: false),
                     outputWidth = project.output.width,
                     outputHeight = project.output.height,
                     framingMode = project.output.framingMode,
@@ -176,6 +263,9 @@ fun BootSimulatorDialog(
                     onPlaybackTick = {},
                     onPlaybackEnded = {},
                     onDragPreview = { _, _ -> },
+                    backgroundColor = activeBgColor,
+                    interactive = false,
+                    showDeviceChrome = false,
                 )
             }
 
@@ -212,23 +302,48 @@ fun BootSimulatorDialog(
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = { runCounter++ },
+                    onClick = {
+                        if (finished) {
+                            runCounter++
+                        } else {
+                            paused = !paused
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BasColors.Accent,
                         contentColor = BasColors.OnAccent,
                     ),
                 ) {
-                    Icon(Icons.Rounded.Replay, contentDescription = null)
+                    Icon(
+                        imageVector = when {
+                            finished -> Icons.Rounded.Replay
+                            paused -> Icons.Rounded.PlayArrow
+                            else -> Icons.Rounded.Pause
+                        },
+                        contentDescription = null,
+                    )
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.sim_replay))
+                    Text(
+                        text = when {
+                            finished -> stringResource(R.string.sim_replay)
+                            paused -> stringResource(R.string.cd_play)
+                            else -> stringResource(R.string.cd_pause)
+                        }
+                    )
+                }
+                OutlinedButton(
+                    onClick = { runCounter++ },
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                ) {
+                    Icon(Icons.Rounded.Replay, contentDescription = stringResource(R.string.sim_replay), tint = Color.White)
                 }
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                 ) {
                     Text(stringResource(R.string.action_close), color = Color.White)
                 }

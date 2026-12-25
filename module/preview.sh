@@ -32,7 +32,15 @@ run_global() {
 
 count_global_mounts() {
     TARGET="$1"
-    run_global /system/bin/cat /proc/self/mountinfo 2>/dev/null | awk -v t="$TARGET" '$5 == t { c++ } END { print c + 0 }'
+    run_global /system/bin/cat /proc/self/mountinfo 2>/dev/null | (
+        COUNT=0
+        while IFS=' ' read -r _ _ _ _ MNT _rest; do
+            if [ "$MNT" = "$TARGET" ]; then
+                COUNT=$((COUNT + 1))
+            fi
+        done
+        echo "$COUNT"
+    )
 }
 
 is_bootanim_running() {
@@ -44,7 +52,11 @@ cleanup_mounts_silent() {
         WPID="$(cat "$PID_FILE" 2>/dev/null)"
         case "$WPID" in
             ''|*[!0-9]*) ;;
-            *) kill "$WPID" 2>/dev/null || true ;;
+            *)
+                if [ "$WPID" != "$$" ]; then
+                    kill "$WPID" 2>/dev/null || true
+                fi
+                ;;
         esac
         rm -f "$PID_FILE"
     fi
@@ -150,12 +162,14 @@ start_preview() {
     while IFS= read -r TARGET || [ -n "$TARGET" ]; do
         [ -n "$TARGET" ] || continue
         BEFORE="$(count_global_mounts "$TARGET")"
+        case "$BEFORE" in ''|*[!0-9]*) BEFORE=0 ;; esac
         if ! run_global /system/bin/mount -o bind "$SHADOW" "$TARGET" 2>/dev/null; then
             MOUNT_FAILED=1
             break
         fi
         printf '%s\n' "$TARGET" >> "$MARKER_FILE"
         AFTER="$(count_global_mounts "$TARGET")"
+        case "$AFTER" in ''|*[!0-9]*) AFTER=0 ;; esac
         if [ "$AFTER" -le "$BEFORE" ] || ! run_global /system/bin/cmp -s "$SHADOW" "$TARGET" 2>/dev/null; then
             MOUNT_FAILED=1
             break
@@ -177,6 +191,7 @@ start_preview() {
 
     (
         sleep "$TIMEOUT_SEC"
+        rm -f "$PID_FILE"
         /system/bin/sh "$MODDIR/preview.sh" stop >/dev/null 2>&1
     ) </dev/null >/dev/null 2>&1 &
     printf '%s\n' "$!" > "$PID_FILE"

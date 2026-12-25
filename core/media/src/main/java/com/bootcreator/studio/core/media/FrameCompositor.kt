@@ -16,6 +16,13 @@ import kotlin.math.roundToInt
 
 object FrameCompositor {
 
+    fun parseBackgroundHex(hex: String?, fallback: Int = Color.BLACK): Int {
+        if (hex.isNullOrBlank()) return fallback
+        val cleaned = hex.trim().removePrefix("#")
+        if (cleaned.length != 6 && cleaned.length != 8) return fallback
+        return runCatching { Color.parseColor("#$cleaned") }.getOrDefault(fallback)
+    }
+
     fun composeFrame(
         sourceBitmap: Bitmap?,
         outWidth: Int,
@@ -27,6 +34,7 @@ object FrameCompositor {
         timeSec: Float,
         backgroundColor: Int = Color.BLACK,
         fredokaTypeface: Typeface? = null,
+        imageCache: MutableMap<String, Bitmap>? = null,
     ): Bitmap {
         val w = outWidth.coerceIn(16, 4096)
         val h = outHeight.coerceIn(16, 4096)
@@ -42,7 +50,7 @@ object FrameCompositor {
             it.visible && timeSec >= it.startSec - 0.001f && timeSec <= it.endSec + 0.001f
         }
         for (layer in activeLayers) {
-            drawLayer(canvas, layer, timeSec, w, h, fredokaTypeface)
+            drawLayer(canvas, layer, timeSec, w, h, fredokaTypeface, imageCache)
         }
 
         return output
@@ -79,17 +87,32 @@ object FrameCompositor {
                 val scale = max(dstWf / srcW, dstHf / srcH)
                 val cropW = (dstWf / scale).coerceAtMost(srcW)
                 val cropH = (dstHf / scale).coerceAtMost(srcH)
-                val srcLeft = ((srcW - cropW) * focusX).roundToInt().coerceIn(0, (srcW - cropW).roundToInt().coerceAtLeast(0))
-                val srcTop = ((srcH - cropH) * focusY).roundToInt().coerceIn(0, (srcH - cropH).roundToInt().coerceAtLeast(0))
+                val cropWi = cropW.roundToInt().coerceIn(1, src.width)
+                val cropHi = cropH.roundToInt().coerceIn(1, src.height)
+                val srcLeft = ((srcW - cropW) * focusX).roundToInt().coerceIn(0, (src.width - cropWi).coerceAtLeast(0))
+                val srcTop = ((srcH - cropH) * focusY).roundToInt().coerceIn(0, (src.height - cropHi).coerceAtLeast(0))
                 val srcRect = Rect(
                     srcLeft,
                     srcTop,
-                    (srcLeft + cropW.roundToInt()).coerceAtMost(src.width),
-                    (srcTop + cropH.roundToInt()).coerceAtMost(src.height),
+                    (srcLeft + cropWi).coerceAtMost(src.width),
+                    (srcTop + cropHi).coerceAtMost(src.height),
                 )
                 canvas.drawBitmap(src, srcRect, RectF(0f, 0f, dstWf, dstHf), paint)
             }
         }
+    }
+
+    private fun decodeBoundedBitmap(path: String, maxEdge: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val limit = maxEdge.coerceIn(128, 2048)
+        while (bounds.outWidth / (sample * 2) >= limit || bounds.outHeight / (sample * 2) >= limit) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeFile(path, opts)
     }
 
     private fun drawLayer(
@@ -99,9 +122,11 @@ object FrameCompositor {
         dstW: Int,
         dstH: Int,
         fredokaTypeface: Typeface?,
+        imageCache: MutableMap<String, Bitmap>?,
     ) {
         val eval = layer.evaluateAt(timeSec)
-        val alpha = (eval.opacity.coerceIn(0f, 1f) * 255f).roundToInt()
+        val opacity = eval.opacity.coerceIn(0f, 1f)
+        val alpha = (opacity * 255f).roundToInt()
         if (alpha <= 0) return
         val cx = dstW * eval.xFraction.coerceIn(0f, 1f)
         val cy = dstH * eval.yFraction.coerceIn(0f, 1f)
@@ -129,21 +154,23 @@ object FrameCompositor {
                         LayerTextAlign.CENTER -> Paint.Align.CENTER
                         LayerTextAlign.RIGHT -> Paint.Align.RIGHT
                     }
+                    val combinedAlpha = ((Color.alpha(layer.colorArgb) / 255f) * opacity * 255f).roundToInt().coerceIn(0, 255)
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = layer.colorArgb
-                        this.alpha = alpha
+                        this.alpha = combinedAlpha
                         textSize = textSizePx
                         textAlign = paintAlign
                         typeface = Typeface.create(baseTypeface, style)
-                        setShadowLayer(textSizePx * 0.12f, 0f, textSizePx * 0.06f, Color.argb((alpha * 0.7f).roundToInt(), 0, 0, 0))
-                    }
-                    val boxHalfW = dstW * 0.4f
-                    val anchorX = when (layer.textAlign) {
-                        LayerTextAlign.LEFT -> cx - boxHalfW
-                        LayerTextAlign.CENTER -> cx
-                        LayerTextAlign.RIGHT -> cx + boxHalfW
+                        setShadowLayer(textSizePx * 0.12f, 0f, textSizePx * 0.06f, Color.argb((combinedAlpha * 0.7f).roundToInt(), 0, 0, 0))
                     }
                     val lines = content.split('\n')
+                    val maxLineWidth = lines.maxOfOrNull { paint.measureText(it) } ?: 0f
+                    val halfBlock = (maxLineWidth / 2f).coerceAtMost(dstW * 0.42f)
+                    val anchorX = when (layer.textAlign) {
+                        LayerTextAlign.LEFT -> cx - halfBlock
+                        LayerTextAlign.CENTER -> cx
+                        LayerTextAlign.RIGHT -> cx + halfBlock
+                    }
                     val lineHeight = paint.fontSpacing
                     val startY = cy - ((lines.size - 1) * lineHeight / 2f) - ((paint.descent() + paint.ascent()) / 2f)
                     lines.forEachIndexed { idx, line ->
@@ -154,7 +181,12 @@ object FrameCompositor {
                     val path = layer.imagePath ?: return
                     val file = File(path)
                     if (!file.isFile) return
-                    val img = BitmapFactory.decodeFile(file.absolutePath) ?: return
+                    val maxEdge = max(dstW, dstH).coerceAtLeast(512)
+                    val cached = imageCache?.get(file.absolutePath)?.takeIf { !it.isRecycled }
+                    val img = cached ?: decodeBoundedBitmap(file.absolutePath, maxEdge)?.also { bmp ->
+                        if (imageCache != null) imageCache[file.absolutePath] = bmp
+                    } ?: return
+                    val shouldRecycle = imageCache == null
                     try {
                         val baseTarget = min(dstW, dstH) * 0.35f * eval.scale.coerceIn(0.1f, 5f)
                         val ratio = img.width.toFloat() / img.height.coerceAtLeast(1).toFloat()
@@ -166,7 +198,7 @@ object FrameCompositor {
                         val rect = RectF(cx - drawW / 2f, cy - drawH / 2f, cx + drawW / 2f, cy + drawH / 2f)
                         canvas.drawBitmap(img, null, rect, paint)
                     } finally {
-                        img.recycle()
+                        if (shouldRecycle) img.recycle()
                     }
                 }
             }

@@ -25,9 +25,15 @@ if saved_paths_are_valid "$CACHE_FILE"; then
 
     while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         [ -n "$TARGET_PATH" ] || continue
-        if is_valid_bootanimation_path "$TARGET_PATH" && [ -f "$MODDIR$TARGET_PATH" ]; then
-            cp -f "$MODDIR$TARGET_PATH" "$CURRENT_ZIP" || exit 1
-            break
+        if is_valid_bootanimation_path "$TARGET_PATH"; then
+            OVERLAY_OLD="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+            if [ -f "$OVERLAY_OLD" ]; then
+                cp -f "$OVERLAY_OLD" "$CURRENT_ZIP" || exit 1
+                break
+            elif [ -f "$MODDIR$TARGET_PATH" ]; then
+                cp -f "$MODDIR$TARGET_PATH" "$CURRENT_ZIP" || exit 1
+                break
+            fi
         fi
     done < "$OLD_LIST"
 fi
@@ -39,7 +45,7 @@ if [ -s "$OLD_LIST" ]; then
         [ -n "$TARGET_PATH" ] || continue
         is_valid_bootanimation_path "$TARGET_PATH" || continue
         if ! grep -Fqx "$TARGET_PATH" "$NEW_LIST" 2>/dev/null; then
-            rm -f "$MODDIR$TARGET_PATH"
+            rm -f "$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")" "$MODDIR$TARGET_PATH"
         fi
     done < "$OLD_LIST"
 fi
@@ -54,9 +60,8 @@ if [ -f "$CURRENT_ZIP" ]; then
     while IFS= read -r TARGET_PATH || [ -n "$TARGET_PATH" ]; do
         [ -n "$TARGET_PATH" ] || continue
         is_valid_bootanimation_path "$TARGET_PATH" || exit 1
-        TARGET_DIR=$(dirname "$TARGET_PATH")
-        TARGET_FILE="$MODDIR$TARGET_PATH"
-        mkdir -p "$MODDIR$TARGET_DIR" || exit 1
+        TARGET_FILE="$(overlay_path_for_target "$MODDIR" "$TARGET_PATH")"
+        mkdir -p "$(dirname "$TARGET_FILE")" || exit 1
         TARGET_TMP="$TARGET_FILE.tmp.$$"
         rm -f "$TARGET_TMP"
         ACTIVE_TARGET_TMP="$TARGET_TMP"
@@ -71,6 +76,11 @@ if [ -f "$CURRENT_ZIP" ]; then
         chcon u:object_r:system_file:s0 "$TARGET_TMP" 2>/dev/null
         mv -f "$TARGET_TMP" "$TARGET_FILE" || exit 1
         ACTIVE_TARGET_TMP=""
+
+        LEGACY_FILE="$MODDIR$TARGET_PATH"
+        if [ "$LEGACY_FILE" != "$TARGET_FILE" ] && [ -f "$LEGACY_FILE" ]; then
+            rm -f "$LEGACY_FILE"
+        fi
 
         if [ -z "$PRIMARY_APPLIED" ]; then
             PRIMARY_APPLIED="$TARGET_FILE"

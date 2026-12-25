@@ -77,6 +77,7 @@ fun BasShellScreen(
             themeMode = state.settings.themeMode,
             dynamicColor = state.settings.dynamicColor,
             rootGranted = state.moduleStatus.rootGranted,
+            initialUseRoot = if (state.replayingOnboarding) state.settings.rootModeEnabled else null,
             onThemeModeSelected = appViewModel::setThemeMode,
             onDynamicColorChanged = appViewModel::setDynamicColor,
             onChooseRootMode = appViewModel::chooseOnboardingRootMode,
@@ -204,7 +205,12 @@ fun BasShellScreen(
                         onTestBuiltZip = appViewModel::testBuiltZipFile,
                         onPullFromPhone = {
                             appViewModel.pullAnimationForStudio(preferStockBackup = false) { file, label ->
-                                studioViewModel.importLocalFile(file, label, replaceExisting = true)
+                                studioViewModel.importLocalFile(
+                                    file = file,
+                                    displayName = label,
+                                    replaceExisting = true,
+                                    deleteSourceAfterCopy = true,
+                                )
                             }
                         },
                         onSaveCustomProfile = appViewModel::saveCustomProfile,
@@ -221,7 +227,12 @@ fun BasShellScreen(
                         onPullAnimation = appViewModel::pullAnimationToUri,
                         onPullToStudio = { preferStock ->
                             appViewModel.pullAnimationForStudio(preferStock) { file, label ->
-                                studioViewModel.importLocalFile(file, label, replaceExisting = true)
+                                studioViewModel.importLocalFile(
+                                    file = file,
+                                    displayName = label,
+                                    replaceExisting = true,
+                                    deleteSourceAfterCopy = true,
+                                )
                                 navController.navigate(BasDestination.STUDIO.route) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
@@ -266,6 +277,17 @@ fun BasShellScreen(
                         onPreviewHistory = appViewModel::previewHistoryEntry,
                         onDeleteHistory = appViewModel::deleteHistoryEntry,
                         onAddHistoryToPlaylist = appViewModel::addHistoryToPlaylist,
+                        onOpenHistoryInStudio = { entry ->
+                            val file = java.io.File(entry.filePath)
+                            if (file.isFile) {
+                                studioViewModel.importLocalFile(file, "${entry.name}.zip", replaceExisting = true)
+                                navController.navigate(BasDestination.STUDIO.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
                         onCreatePlaylist = appViewModel::createPlaylist,
                         onRenamePlaylist = appViewModel::renamePlaylist,
                         onDuplicatePlaylist = appViewModel::duplicatePlaylist,
@@ -273,6 +295,17 @@ fun BasShellScreen(
                         onAddZipToPlaylist = appViewModel::addZipToPlaylist,
                         onApplyPlaylistItem = appViewModel::applyPlaylistItem,
                         onPreviewPlaylistItem = appViewModel::previewPlaylistItem,
+                        onOpenPlaylistItemInStudio = { item ->
+                            val file = appViewModel.resolvePlaylistItemFile(item)
+                            if (file != null) {
+                                studioViewModel.importLocalFile(file, "${item.name}.zip", replaceExisting = true)
+                                navController.navigate(BasDestination.STUDIO.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
                         onRemovePlaylistItem = appViewModel::removePlaylistItem,
                         onUseNextBoot = { sha, name -> appViewModel.useNextBoot(sha, name) },
                         onClearOverride = appViewModel::clearNextBootOverride,

@@ -21,6 +21,7 @@ import com.bootcreator.studio.core.archive.StandaloneModuleBuilder
 import com.bootcreator.studio.core.data.CustomExportProfile
 import com.bootcreator.studio.core.data.ProjectRepository
 import com.bootcreator.studio.core.data.SavedProjectEntity
+import com.bootcreator.studio.core.media.AudioFadeCurve
 import com.bootcreator.studio.core.media.CompositionLayer
 import com.bootcreator.studio.core.media.CompositionLayerKind
 import com.bootcreator.studio.core.media.FrameCompositor
@@ -97,6 +98,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val redoStack = ArrayDeque<StudioProjectSnapshot>()
 
     private var previewJob: Job? = null
+    private var filmstripJob: Job? = null
+    private var autosaveJob: Job? = null
     private var nonVideoPlaybackJob: Job? = null
     private var deviceResolutionHint: String? = null
     private var qmgHint: Boolean = false
@@ -106,8 +109,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         val metrics = application.resources.displayMetrics
-        val defaultW = metrics.widthPixels.coerceIn(360, 2160)
-        val defaultH = metrics.heightPixels.coerceIn(640, 3840)
+        val defaultW = (metrics.widthPixels.coerceIn(360, 2160) / 2) * 2
+        val defaultH = (metrics.heightPixels.coerceIn(640, 3840) / 2) * 2
         _uiState.update {
             val initial = it.project.copy(
                 output = it.project.output.copy(width = defaultW, height = defaultH)
@@ -129,6 +132,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        previewJob?.cancel()
+        filmstripJob?.cancel()
+        autosaveJob?.cancel()
+        nonVideoPlaybackJob?.cancel()
         previewSession.close()
     }
 
@@ -149,16 +156,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(muted = !it.muted) }
     }
 
+    fun recordUndoCheckpoint() {
+        val current = _uiState.value.project
+        if (undoStack.lastOrNull() == current) return
+        if (undoStack.size >= 25) undoStack.removeFirst()
+        undoStack.addLast(current)
+        redoStack.clear()
+        _uiState.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = false) }
+    }
+
     fun newProject() {
         stopPlayback()
+        previewJob?.cancel()
+        filmstripJob?.cancel()
+        autosaveJob?.cancel()
+        previewSession.close()
         undoStack.clear()
         redoStack.clear()
         val metrics = getApplication<Application>().resources.displayMetrics
+        val defaultW = (metrics.widthPixels.coerceIn(360, 2160) / 2) * 2
+        val defaultH = (metrics.heightPixels.coerceIn(640, 3840) / 2) * 2
         val fresh = StudioProjectSnapshot(
             projectId = UUID.randomUUID().toString().take(12),
             output = StudioOutputConfig(
-                width = metrics.widthPixels.coerceIn(360, 2160),
-                height = metrics.heightPixels.coerceIn(640, 3840),
+                width = defaultW,
+                height = defaultH,
             ),
         )
         _uiState.update {
@@ -171,11 +193,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 canUndo = false,
                 canRedo = false,
                 estimate = CompatibilityAnalyzer.analyze(fresh, deviceResolutionHint, qmgHint),
+                optimizationPlan = null,
             )
         }
     }
 
-    fun importLocalFile(file: File, displayName: String, replaceExisting: Boolean = false) {
+    fun importLocalFile(
+        file: File,
+        displayName: String,
+        replaceExisting: Boolean = false,
+        deleteSourceAfterCopy: Boolean = false,
+    ) {
         viewModelScope.launch {
             if (replaceExisting) newProject()
             _uiState.update { it.copy(busy = true) }
@@ -187,7 +215,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching {
                     file.copyTo(dest, overwrite = true)
                     frameProvider.probeSource(dest, displayName, null)
-                }.getOrNull()
+                }.getOrNull().also {
+                    if (deleteSourceAfterCopy) runCatching { file.delete() }
+                }
             }
             if (source == null) {
                 dest.delete()
@@ -280,11 +310,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun removeSource(sourceId: String) {
         stopPlayback()
+        previewSession.close()
         mutateProject { current ->
             val remaining = current.sources.filterNot { it.id == sourceId }
             val total = remaining.sumOf { it.durationSec.toDouble() }.toFloat()
+            val cleanedParts = current.parts.map { part ->
+                if (part.sourceId == sourceId) part.copy(sourceId = null) else part
+            }
             current.copy(
                 sources = remaining,
+                parts = cleanedParts,
                 markers = SimpleMarkers(
                     introStart = current.markers.introStart.coerceIn(0f, total),
                     loopStart = current.markers.loopStart.coerceIn(0f, total),
@@ -349,12 +384,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val total = state.project.totalDurationSec.coerceAtLeast(0.1f)
                 val active = resolveActiveSourceSlice(state.project.sources, state.playheadSec)
                 if (active == null || active.source.type == SourceMediaType.VIDEO) {
-                    delay(32L)
-                    continue
+                    nonVideoPlaybackJob = null
+                    return@launch
                 }
-                val next = if (state.playheadSec + dt >= total) 0f else state.playheadSec + dt
-                _uiState.update { it.copy(playheadSec = next) }
-                renderFallbackImmediate(next)
+                val candidate = state.playheadSec + dt
+                if (candidate >= total) {
+                    _uiState.update { it.copy(playheadSec = 0f, isPlaying = false) }
+                    renderFallbackImmediate(0f)
+                    nonVideoPlaybackJob = null
+                    return@launch
+                }
+                _uiState.update { it.copy(playheadSec = candidate) }
+                renderFallbackImmediate(candidate)
                 delay(33L)
             }
         }
@@ -405,6 +446,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         mutateProject { current ->
             val seeded = if (enabled && current.parts.isEmpty() && current.sources.isNotEmpty()) {
                 val m = current.markers
+                val a = current.audio
                 val total = current.totalDurationSec.coerceAtLeast(0.2f)
                 val out = mutableListOf<StudioPart>()
                 if (m.loopStart > m.introStart + 0.02f) {
@@ -416,6 +458,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         pause = 0,
                         startSec = m.introStart,
                         endSec = m.loopStart,
+                        audioMode = if (a.enabled) a.introMode else PartAudioMode.NONE,
+                        audioFilePath = a.introFilePath,
+                        audioFadeInSec = a.introFadeInSec,
+                        audioFadeOutSec = a.introFadeOutSec,
+                        audioFadeCurve = a.introFadeCurve,
+                        audioGainDb = a.introGainDb,
                     )
                 }
                 if (m.loopEnd > m.loopStart + 0.02f) {
@@ -427,6 +475,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         pause = 0,
                         startSec = m.loopStart,
                         endSec = m.loopEnd,
+                        audioMode = if (a.enabled) a.loopMode else PartAudioMode.NONE,
+                        audioFilePath = a.loopFilePath,
+                        audioFadeInSec = a.loopFadeInSec,
+                        audioFadeOutSec = a.loopFadeOutSec,
+                        audioFadeCurve = a.loopFadeCurve,
+                        audioGainDb = a.loopGainDb,
                     )
                 }
                 if (m.outroEnd > m.loopEnd + 0.02f) {
@@ -438,6 +492,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         pause = 0,
                         startSec = m.loopEnd,
                         endSec = m.outroEnd,
+                        audioMode = if (a.enabled) a.outroMode else PartAudioMode.NONE,
+                        audioFilePath = a.outroFilePath,
+                        audioFadeInSec = a.outroFadeInSec,
+                        audioFadeOutSec = a.outroFadeOutSec,
+                        audioFadeCurve = a.outroFadeCurve,
+                        audioGainDb = a.outroGainDb,
                     )
                 }
                 if (out.isEmpty()) {
@@ -449,6 +509,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         pause = 0,
                         startSec = 0f,
                         endSec = total,
+                        audioMode = if (a.enabled) a.loopMode else PartAudioMode.NONE,
+                        audioFilePath = a.loopFilePath,
+                        audioFadeInSec = a.loopFadeInSec,
+                        audioFadeOutSec = a.loopFadeOutSec,
+                        audioFadeCurve = a.loopFadeCurve,
+                        audioGainDb = a.loopGainDb,
                     )
                 }
                 out
@@ -476,8 +542,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updatePart(updated: StudioPart) {
+    fun duplicatePart(index: Int) {
+        val list = _uiState.value.project.parts
+        if (index !in list.indices) return
         mutateProject { current ->
+            val copy = current.parts[index].copy(id = UUID.randomUUID().toString().take(8))
+            val mutable = current.parts.toMutableList()
+            mutable.add(index + 1, copy)
+            current.copy(parts = mutable.mapIndexed { idx, p -> p.copy(folder = "part$idx") })
+        }
+    }
+
+    fun updatePart(updated: StudioPart, recordUndo: Boolean = true) {
+        mutateProject(recordUndo = recordUndo) { current ->
             current.copy(parts = current.parts.map { if (it.id == updated.id) updated else it })
         }
     }
@@ -503,22 +580,62 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun splitPartAtPlayhead() {
-        val t = _uiState.value.playheadSec
-        mutateProject { current ->
-            if (!current.advancedPartsEnabled || current.parts.isEmpty()) return@mutateProject current
-            val idx = current.parts.indexOfFirst { t > it.startSec + 0.08f && t < it.endSec - 0.08f }
-            if (idx < 0) return@mutateProject current
-            val target = current.parts[idx]
-            val firstHalf = target.copy(endSec = t)
+        val state = _uiState.value
+        val t = state.playheadSec
+        val current = state.project
+        if (!current.advancedPartsEnabled || current.parts.isEmpty()) return
+        val idx = current.parts.indexOfFirst { t > it.startSec + 0.08f && t < it.endSec - 0.08f }
+        if (idx < 0) {
+            _uiState.update { it.copy(statusMessage = str(R.string.msg_split_unavailable)) }
+            return
+        }
+        mutateProject { proj ->
+            val target = proj.parts[idx]
+            val firstHalf = target.copy(
+                endSec = t,
+                count = if (target.count == 0) 1 else target.count,
+            )
             val secondHalf = target.copy(
                 id = UUID.randomUUID().toString().take(8),
                 startSec = t,
                 endSec = target.endSec,
             )
-            val mutable = current.parts.toMutableList()
+            val mutable = proj.parts.toMutableList()
             mutable[idx] = firstHalf
             mutable.add(idx + 1, secondHalf)
-            current.copy(parts = mutable.mapIndexed { i, p -> p.copy(folder = "part$i") })
+            proj.copy(parts = mutable.mapIndexed { i, p -> p.copy(folder = "part$i") })
+        }
+    }
+
+    fun attachPartAudioUri(partId: String, uri: Uri) {
+        viewModelScope.launch {
+            val projectId = _uiState.value.project.projectId.ifBlank { UUID.randomUUID().toString().take(12) }
+            val dir = File(getApplication<Application>().filesDir, "studio_media/$projectId").apply { mkdirs() }
+            val name = resolveDisplayName(uri) ?: "audio.wav"
+            val dest = File(dir, "audio_part_${partId}_${System.currentTimeMillis()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().buffered().use { output -> input.copyTo(output) }
+                    } ?: error("Cannot read audio")
+                }.isSuccess
+            }
+            if (!ok) {
+                dest.delete()
+                return@launch
+            }
+            mutateProject { current ->
+                current.copy(
+                    parts = current.parts.map { part ->
+                        if (part.id == partId) {
+                            part.copy(audioMode = PartAudioMode.FILE, audioFilePath = dest.absolutePath)
+                        } else {
+                            part
+                        }
+                    }
+                )
+            }
+            _uiState.update { it.copy(statusMessage = str(R.string.msg_audio_attached, name)) }
         }
     }
 
@@ -528,10 +645,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addTextLayer(text: String) {
         val total = _uiState.value.project.totalDurationSec.coerceAtLeast(3f)
+        val fallbackLabel = str(R.string.layer_default_text_label)
         val layer = CompositionLayer(
             id = UUID.randomUUID().toString().take(8),
             kind = CompositionLayerKind.TEXT,
-            label = text.ifBlank { "Text" }.take(20),
+            label = text.ifBlank { fallbackLabel }.take(20),
             text = text.ifBlank { "BAS" },
             startSec = 0f,
             endSec = total,
@@ -571,29 +689,76 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updateLayer(updated: CompositionLayer) {
-        val t = _uiState.value.playheadSec
-        val synced = if (updated.keyframes.isNotEmpty()) {
-            val existingIdx = updated.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
-            if (existingIdx >= 0) {
-                val kf = updated.keyframes[existingIdx].copy(
-                    xFraction = updated.xFraction,
-                    yFraction = updated.yFraction,
-                    scale = updated.scale,
-                    rotationDeg = updated.rotationDeg,
-                    opacity = updated.opacity,
-                )
-                val list = updated.keyframes.toMutableList()
-                list[existingIdx] = kf
-                updated.copy(keyframes = list.sortedBy { it.timeSec })
-            } else {
-                updated
-            }
-        } else {
-            updated
+    fun updateLayer(updated: CompositionLayer, recordUndo: Boolean = true) {
+        mutateProject(recordUndo = recordUndo) { current ->
+            current.copy(layers = current.layers.map { if (it.id == updated.id) updated else it })
         }
+    }
+
+    fun updateLayerTransform(
+        layerId: String,
+        scale: Float? = null,
+        rotationDeg: Float? = null,
+        opacity: Float? = null,
+        xFraction: Float? = null,
+        yFraction: Float? = null,
+        recordUndo: Boolean = false,
+    ) {
+        val t = _uiState.value.playheadSec
+        mutateProject(recordUndo = recordUndo) { current ->
+            val layers = current.layers.map { layer ->
+                if (layer.id != layerId) return@map layer
+                if (layer.keyframes.isEmpty()) {
+                    layer.copy(
+                        xFraction = (xFraction ?: layer.xFraction).coerceIn(0f, 1f),
+                        yFraction = (yFraction ?: layer.yFraction).coerceIn(0f, 1f),
+                        scale = (scale ?: layer.scale).coerceIn(0.2f, 5f),
+                        rotationDeg = (rotationDeg ?: layer.rotationDeg).coerceIn(-360f, 360f),
+                        opacity = (opacity ?: layer.opacity).coerceIn(0f, 1f),
+                    )
+                } else {
+                    val eval = layer.evaluateAt(t)
+                    val existingIdx = layer.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
+                    val existingEasing = if (existingIdx >= 0) layer.keyframes[existingIdx].easing else KeyframeEasing.EASE_IN_OUT
+                    val nx = (xFraction ?: eval.xFraction).coerceIn(0f, 1f)
+                    val ny = (yFraction ?: eval.yFraction).coerceIn(0f, 1f)
+                    val ns = (scale ?: eval.scale).coerceIn(0.2f, 5f)
+                    val nr = (rotationDeg ?: eval.rotationDeg).coerceIn(-360f, 360f)
+                    val no = (opacity ?: eval.opacity).coerceIn(0f, 1f)
+                    val newKf = LayerKeyframe(
+                        timeSec = if (existingIdx >= 0) layer.keyframes[existingIdx].timeSec else t,
+                        xFraction = nx,
+                        yFraction = ny,
+                        scale = ns,
+                        rotationDeg = nr,
+                        opacity = no,
+                        easing = existingEasing,
+                    )
+                    val filtered = layer.keyframes.filterNot { abs(it.timeSec - t) <= 0.12f }
+                    layer.copy(
+                        xFraction = nx,
+                        yFraction = ny,
+                        scale = ns,
+                        rotationDeg = nr,
+                        opacity = no,
+                        keyframes = (filtered + newKf).sortedBy { it.timeSec },
+                    )
+                }
+            }
+            current.copy(layers = layers)
+        }
+    }
+
+    fun moveLayer(layerId: String, delta: Int) {
+        val list = _uiState.value.project.layers
+        val index = list.indexOfFirst { it.id == layerId }
+        val target = index + delta
+        if (index !in list.indices || target !in list.indices) return
         mutateProject { current ->
-            current.copy(layers = current.layers.map { if (it.id == synced.id) synced else it })
+            val mutable = current.layers.toMutableList()
+            val item = mutable.removeAt(index)
+            mutable.add(target, item)
+            current.copy(layers = mutable)
         }
     }
 
@@ -621,6 +786,34 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     opacity = newKf.opacity,
                     keyframes = (filtered + newKf).sortedBy { it.timeSec },
                 )
+            }
+            current.copy(layers = layers)
+        }
+    }
+
+    fun setKeyframeEasingAtPlayhead(layerId: String, easing: KeyframeEasing) {
+        val t = _uiState.value.playheadSec
+        mutateProject { current ->
+            val layers = current.layers.map { layer ->
+                if (layer.id != layerId) return@map layer
+                val idx = layer.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
+                if (idx >= 0) {
+                    val mutable = layer.keyframes.toMutableList()
+                    mutable[idx] = mutable[idx].copy(easing = easing)
+                    layer.copy(keyframes = mutable)
+                } else {
+                    val eval = layer.evaluateAt(t)
+                    val newKf = LayerKeyframe(
+                        timeSec = t,
+                        xFraction = eval.xFraction,
+                        yFraction = eval.yFraction,
+                        scale = eval.scale,
+                        rotationDeg = eval.rotationDeg,
+                        opacity = eval.opacity,
+                        easing = easing,
+                    )
+                    layer.copy(keyframes = (layer.keyframes + newKf).sortedBy { it.timeSec })
+                }
             }
             current.copy(layers = layers)
         }
@@ -674,37 +867,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (selectedId != null) {
             val layer = _uiState.value.project.layers.firstOrNull { it.id == selectedId }
             if (layer != null) {
-                val t = _uiState.value.playheadSec
-                val base = layer.evaluateAt(t)
-                val nx = (base.xFraction + dxFraction).coerceIn(0f, 1f)
-                val ny = (base.yFraction + dyFraction).coerceIn(0f, 1f)
-                val updated = if (layer.keyframes.isNotEmpty()) {
-                    val existingIdx = layer.keyframes.indexOfFirst { abs(it.timeSec - t) <= 0.12f }
-                    val newKf = LayerKeyframe(
-                        timeSec = t,
-                        xFraction = nx,
-                        yFraction = ny,
-                        scale = base.scale,
-                        rotationDeg = base.rotationDeg,
-                        opacity = base.opacity,
-                        easing = if (existingIdx >= 0) layer.keyframes[existingIdx].easing else KeyframeEasing.EASE_IN_OUT,
-                    )
-                    val filtered = layer.keyframes.filterNot { abs(it.timeSec - t) <= 0.12f }
-                    layer.copy(
-                        xFraction = nx,
-                        yFraction = ny,
-                        keyframes = (filtered + newKf).sortedBy { it.timeSec },
-                    )
-                } else {
-                    layer.copy(xFraction = nx, yFraction = ny)
-                }
-                mutateProject { current ->
-                    current.copy(layers = current.layers.map { if (it.id == updated.id) updated else it })
-                }
+                val base = layer.evaluateAt(_uiState.value.playheadSec)
+                updateLayerTransform(
+                    layerId = selectedId,
+                    xFraction = (base.xFraction + dxFraction).coerceIn(0f, 1f),
+                    yFraction = (base.yFraction + dyFraction).coerceIn(0f, 1f),
+                    recordUndo = false,
+                )
                 return
             }
         }
-        updateOutput { out ->
+        updateOutput(recordUndo = false) { out ->
             out.copy(
                 focusX = (out.focusX - dxFraction).coerceIn(0f, 1f),
                 focusY = (out.focusY - dyFraction).coerceIn(0f, 1f),
@@ -732,8 +905,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setSectionAudioFade(section: AudioSection, fadeInSec: Float? = null, fadeOutSec: Float? = null) {
-        mutateProject { current ->
+    fun setSectionAudioFade(
+        section: AudioSection,
+        fadeInSec: Float? = null,
+        fadeOutSec: Float? = null,
+        recordUndo: Boolean = false,
+    ) {
+        mutateProject(recordUndo = recordUndo) { current ->
             val a = current.audio
             val updated = when (section) {
                 AudioSection.INTRO -> a.copy(
@@ -748,6 +926,43 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     outroFadeInSec = (fadeInSec ?: a.outroFadeInSec).coerceIn(0f, 3f),
                     outroFadeOutSec = (fadeOutSec ?: a.outroFadeOutSec).coerceIn(0f, 3f),
                 )
+            }
+            current.copy(audio = updated)
+        }
+    }
+
+    fun setSectionAudioFadeCurve(section: AudioSection, curve: AudioFadeCurve) {
+        mutateProject { current ->
+            val a = current.audio
+            val updated = when (section) {
+                AudioSection.INTRO -> a.copy(introFadeCurve = curve)
+                AudioSection.LOOP -> a.copy(loopFadeCurve = curve)
+                AudioSection.OUTRO -> a.copy(outroFadeCurve = curve)
+            }
+            current.copy(audio = updated)
+        }
+    }
+
+    fun setSectionAudioGain(section: AudioSection, gainDb: Float, recordUndo: Boolean = false) {
+        val clamped = gainDb.coerceIn(-24f, 12f)
+        mutateProject(recordUndo = recordUndo) { current ->
+            val a = current.audio
+            val updated = when (section) {
+                AudioSection.INTRO -> a.copy(introGainDb = clamped)
+                AudioSection.LOOP -> a.copy(loopGainDb = clamped)
+                AudioSection.OUTRO -> a.copy(outroGainDb = clamped)
+            }
+            current.copy(audio = updated)
+        }
+    }
+
+    fun resetSectionAudio(section: AudioSection) {
+        mutateProject { current ->
+            val a = current.audio
+            val updated = when (section) {
+                AudioSection.INTRO -> a.copy(introFadeInSec = 0f, introFadeOutSec = 0f, introFadeCurve = AudioFadeCurve.LINEAR, introGainDb = 0f)
+                AudioSection.LOOP -> a.copy(loopFadeInSec = 0f, loopFadeOutSec = 0f, loopFadeCurve = AudioFadeCurve.LINEAR, loopGainDb = 0f)
+                AudioSection.OUTRO -> a.copy(outroFadeInSec = 0f, outroFadeOutSec = 0f, outroFadeCurve = AudioFadeCurve.LINEAR, outroGainDb = 0f)
             }
             current.copy(audio = updated)
         }
@@ -783,11 +998,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updateOutput(transform: (StudioOutputConfig) -> StudioOutputConfig) {
-        mutateProject { current -> current.copy(output = transform(current.output)) }
+    fun updateOutput(recordUndo: Boolean = true, transform: (StudioOutputConfig) -> StudioOutputConfig) {
+        mutateProject(recordUndo = recordUndo) { current ->
+            val nextOut = transform(current.output)
+            val syncedName = if (nextOut.name != current.output.name && nextOut.name.isNotBlank()) {
+                nextOut.name
+            } else {
+                current.projectName
+            }
+            current.copy(projectName = syncedName, output = nextOut)
+        }
         val active = resolveActiveSourceSlice(_uiState.value.project.sources, _uiState.value.playheadSec)
         if (active != null && active.source.type != SourceMediaType.VIDEO) {
             scheduleFallbackRender(_uiState.value.playheadSec)
+        }
+    }
+
+    fun fixOddDimensions() {
+        updateOutput { out ->
+            out.copy(
+                width = ((out.width / 2) * 2).coerceAtLeast(64),
+                height = ((out.height / 2) * 2).coerceAtLeast(64),
+            )
         }
     }
 
@@ -817,15 +1049,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val prev = undoStack.removeLastOrNull() ?: return
         redoStack.addLast(_uiState.value.project)
         applySnapshotWithoutPush(prev)
+        scheduleAutosave(prev)
+        rebuildFilmstripAndPreview()
     }
 
     fun redo() {
         val next = redoStack.removeLastOrNull() ?: return
         undoStack.addLast(_uiState.value.project)
         applySnapshotWithoutPush(next)
+        scheduleAutosave(next)
+        rebuildFilmstripAndPreview()
     }
 
     fun saveBasProjectToUri(uri: Uri) {
+        if (_uiState.value.busy) return
         viewModelScope.launch {
             _uiState.update { it.copy(busy = true) }
             val tmp = File(getApplication<Application>().cacheDir, "exports/project_${System.currentTimeMillis()}.basproject")
@@ -834,7 +1071,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     BasProjectContainer.save(_uiState.value.project, tmp)
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
                         tmp.inputStream().use { it.copyTo(out) }
-                    } ?: error("Cannot write project file")
+                    } ?: error(str(R.string.msg_export_failed))
                 }
             }
             tmp.delete()
@@ -848,8 +1085,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openBasProjectFromUri(uri: Uri) {
+        if (_uiState.value.busy) return
         viewModelScope.launch {
             stopPlayback()
+            previewSession.close()
             _uiState.update { it.copy(busy = true) }
             val tmp = File(getApplication<Application>().cacheDir, "imports/open_${System.currentTimeMillis()}.basproject")
             tmp.parentFile?.mkdirs()
@@ -857,7 +1096,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
                         tmp.outputStream().buffered().use { output -> input.copyTo(output) }
-                    } ?: error("Cannot read project file")
+                    } ?: error(str(R.string.msg_project_invalid))
                     val extractDir = File(getApplication<Application>().filesDir, "studio_media/restored_${System.currentTimeMillis()}")
                     BasProjectContainer.open(tmp, extractDir).getOrThrow()
                 }
@@ -878,19 +1117,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openRecentProject(entity: SavedProjectEntity) {
-        stopPlayback()
-        val decoded = projectRepository.decodeSnapshot(entity) ?: return
-        undoStack.clear()
-        redoStack.clear()
-        applySnapshotWithoutPush(decoded)
-        rebuildFilmstripAndPreview()
+        if (_uiState.value.busy) return
+        viewModelScope.launch {
+            stopPlayback()
+            previewSession.close()
+            _uiState.update { it.copy(busy = true) }
+            val decoded = withContext(Dispatchers.IO) {
+                projectRepository.decodeSnapshot(entity)
+            }
+            if (decoded == null) {
+                _uiState.update { it.copy(busy = false, statusMessage = str(R.string.msg_project_invalid)) }
+                return@launch
+            }
+            val missingMedia = withContext(Dispatchers.IO) {
+                decoded.sources.any { !File(it.filePath).isFile }
+            }
+            undoStack.clear()
+            redoStack.clear()
+            applySnapshotWithoutPush(decoded)
+            _uiState.update {
+                it.copy(
+                    busy = false,
+                    statusMessage = if (missingMedia) str(R.string.msg_project_missing_media) else null,
+                )
+            }
+            rebuildFilmstripAndPreview()
+        }
     }
 
     fun deleteRecentProject(id: String) {
-        viewModelScope.launch { projectRepository.deleteProject(id) }
+        viewModelScope.launch {
+            projectRepository.deleteProject(id)
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    File(getApplication<Application>().filesDir, "studio_media/$id").deleteRecursively()
+                }
+            }
+        }
     }
 
     fun exportBootAnimationToUri(destUri: Uri, asFlashableModule: Boolean) {
+        if (_uiState.value.busy) return
         viewModelScope.launch {
             stopPlayback()
             _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
@@ -911,25 +1178,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            val finalFile = if (asFlashableModule) {
+            val hasAudio = exporter.resolveBuildParts(proj).any { it.audioMode != PartAudioMode.NONE }
+            val finalFileResult = if (asFlashableModule) {
                 val modFile = File(getApplication<Application>().cacheDir, "exports/module_${System.currentTimeMillis()}.zip")
                 withContext(Dispatchers.IO) {
-                    StandaloneModuleBuilder.buildFlashableModuleZip(
-                        bootAnimationZip = tempZip,
-                        animationName = proj.output.name,
-                        hasAudio = proj.audio.enabled,
-                        outputModuleZip = modFile,
-                    )
+                    runCatching {
+                        StandaloneModuleBuilder.buildFlashableModuleZip(
+                            bootAnimationZip = tempZip,
+                            animationName = proj.output.name,
+                            hasAudio = hasAudio,
+                            outputModuleZip = modFile,
+                        )
+                    }
                 }
             } else {
-                tempZip
+                Result.success(tempZip)
             }
 
+            if (finalFileResult.isFailure) {
+                tempZip.delete()
+                _uiState.update {
+                    it.copy(
+                        busy = false,
+                        exportProgress = null,
+                        statusMessage = finalFileResult.exceptionOrNull()?.message ?: str(R.string.msg_export_failed),
+                    )
+                }
+                return@launch
+            }
+
+            val finalFile = finalFileResult.getOrThrow()
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
                     getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
                         finalFile.inputStream().use { it.copyTo(out) }
-                    } ?: error("Cannot save output file")
+                    } ?: error(str(R.string.msg_export_failed))
                 }
             }
             tempZip.delete()
@@ -950,6 +1233,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun exportMp4VideoToUri(destUri: Uri) {
+        if (_uiState.value.busy) return
         viewModelScope.launch {
             stopPlayback()
             _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
@@ -973,7 +1257,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching {
                     getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
                         tempMp4.inputStream().use { it.copyTo(out) }
-                    } ?: error("Cannot save video file")
+                    } ?: error(str(R.string.msg_export_failed))
                 }
             }
             tempMp4.delete()
@@ -988,6 +1272,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun buildAndDeliver(onBuilt: (File, String) -> Unit) {
+        if (_uiState.value.busy) return
         viewModelScope.launch {
             stopPlayback()
             _uiState.update { it.copy(busy = true, exportProgress = ExportProgress(0f, 0, 1)) }
@@ -1006,25 +1291,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun mutateProject(transform: (StudioProjectSnapshot) -> StudioProjectSnapshot) {
+    private fun mutateProject(recordUndo: Boolean = true, transform: (StudioProjectSnapshot) -> StudioProjectSnapshot) {
         val current = _uiState.value.project
         val next = transform(current)
         if (next == current) return
-        if (undoStack.size >= 25) undoStack.removeFirst()
-        undoStack.addLast(current)
-        redoStack.clear()
+        if (recordUndo) {
+            if (undoStack.size >= 25) undoStack.removeFirst()
+            undoStack.addLast(current)
+            redoStack.clear()
+        }
         applySnapshotWithoutPush(next)
-        viewModelScope.launch { projectRepository.autosave(next) }
+        scheduleAutosave(next)
+    }
+
+    private fun scheduleAutosave(snapshot: StudioProjectSnapshot) {
+        autosaveJob?.cancel()
+        autosaveJob = viewModelScope.launch {
+            delay(450L)
+            projectRepository.autosave(snapshot)
+        }
     }
 
     private fun applySnapshotWithoutPush(snapshot: StudioProjectSnapshot) {
         val estimate = CompatibilityAnalyzer.analyze(snapshot, deviceResolutionHint, qmgHint)
         val plan = ExportOptimizer.suggest(snapshot, deviceResolutionHint, qmgHint)
         val total = snapshot.totalDurationSec.coerceAtLeast(0f)
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val validSelected = state.selectedLayerId?.takeIf { id -> snapshot.layers.any { it.id == id } }
+            state.copy(
                 project = snapshot,
-                playheadSec = it.playheadSec.coerceIn(0f, total),
+                playheadSec = state.playheadSec.coerceIn(0f, total),
+                selectedLayerId = validSelected,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 estimate = estimate,
@@ -1043,13 +1340,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun rebuildFilmstripAndPreview() {
+        filmstripJob?.cancel()
         val sources = _uiState.value.project.sources
         if (sources.isEmpty()) {
             _uiState.update { it.copy(filmstrip = emptyList(), fallbackBitmap = null) }
             return
         }
-        viewModelScope.launch {
+        filmstripJob = viewModelScope.launch {
             val strip = withContext(Dispatchers.IO) { frameProvider.extractFilmstrip(sources, count = 16) }
+            if (!isActive) return@launch
             _uiState.update { it.copy(filmstrip = strip) }
             val active = resolveActiveSourceSlice(sources, _uiState.value.playheadSec)
             if (active != null && active.source.type != SourceMediaType.VIDEO) {
@@ -1074,18 +1373,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val previewH = 420
             val previewW = (previewH * ratio).toInt().coerceIn(140, 560)
             val raw = previewSession.extractMasterFrame(proj.sources, timeSec, maxDimension = 560, exact = false)
-            val composed = FrameCompositor.composeFrame(
-                sourceBitmap = raw,
-                outWidth = previewW,
-                outHeight = previewH,
-                framingMode = proj.output.framingMode,
-                focusX = proj.output.focusX,
-                focusY = proj.output.focusY,
-                layers = emptyList(),
-                timeSec = timeSec,
-            )
-            raw?.recycle()
-            composed
+            try {
+                FrameCompositor.composeFrame(
+                    sourceBitmap = raw,
+                    outWidth = previewW,
+                    outHeight = previewH,
+                    framingMode = proj.output.framingMode,
+                    focusX = proj.output.focusX,
+                    focusY = proj.output.focusY,
+                    layers = emptyList(),
+                    timeSec = timeSec,
+                )
+            } finally {
+                raw?.recycle()
+            }
         }
         _uiState.update { it.copy(fallbackBitmap = rendered) }
     }

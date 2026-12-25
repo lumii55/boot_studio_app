@@ -75,6 +75,7 @@ fun OnboardingScreen(
     themeMode: String,
     dynamicColor: Boolean,
     rootGranted: Boolean,
+    initialUseRoot: Boolean? = null,
     onThemeModeSelected: (String) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onChooseRootMode: (Boolean) -> Unit,
@@ -84,8 +85,8 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val isRootPage = pagerState.currentPage == 1
     val isLastPage = pagerState.currentPage == 2
-    var selectedUseRoot by remember { mutableStateOf<Boolean?>(null) }
-    var rootChoiceApplied by remember { mutableStateOf(false) }
+    var selectedUseRoot by remember { mutableStateOf<Boolean?>(initialUseRoot) }
+    var rootChoiceApplied by remember { mutableStateOf(initialUseRoot != null) }
 
     val primaryEnabled = !isRootPage || selectedUseRoot != null
 
@@ -143,6 +144,7 @@ fun OnboardingScreen(
 
             HorizontalPager(
                 state = pagerState,
+                userScrollEnabled = primaryEnabled,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),

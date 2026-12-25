@@ -21,9 +21,12 @@ data class BootAnimationDesc(
     fun toDescText(): String = buildString {
         appendLine("$width $height $fps")
         for (part in parts) {
-            append("${part.type} ${part.count} ${part.pause} ${part.folder}")
-            if (!part.backgroundHex.isNullOrBlank()) {
-                append(" ${part.backgroundHex}")
+            val safeType = if (part.type in setOf("p", "c", "f")) part.type else "p"
+            val safeFolder = part.folder.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "part0" }
+            append("$safeType ${part.count.coerceAtLeast(0)} ${part.pause.coerceAtLeast(0)} $safeFolder")
+            val rawBg = part.backgroundHex?.trim()?.removePrefix("#")
+            if (!rawBg.isNullOrBlank() && rawBg.length == 6 && rawBg.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                append(" #$rawBg")
             }
             appendLine()
         }

@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.bootcreator.studio.core.media
 
 import android.graphics.Bitmap
@@ -11,8 +13,8 @@ import java.util.UUID
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
 
-@Suppress("DEPRECATION")
 class MediaFrameSession : Closeable {
+    private val lock = Any()
     private val retrievers = mutableMapOf<String, MediaMetadataRetriever>()
     private val movies = mutableMapOf<String, Pair<Movie, Int>>()
     private val images = mutableMapOf<String, Bitmap>()
@@ -45,20 +47,30 @@ class MediaFrameSession : Closeable {
         localTimeSec: Float,
         maxDimension: Int? = null,
         exact: Boolean = true,
-    ): Bitmap? {
+    ): Bitmap? = synchronized(lock) {
         val file = File(source.filePath)
         if (!file.isFile) return null
         val raw = when (source.type) {
             SourceMediaType.VIDEO -> {
-                val retriever = retrievers.getOrPut(file.absolutePath) {
-                    MediaMetadataRetriever().apply { setDataSource(file.absolutePath) }
+                val retriever = retrievers[file.absolutePath] ?: run {
+                    val r = MediaMetadataRetriever()
+                    try {
+                        r.setDataSource(file.absolutePath)
+                        retrievers[file.absolutePath] = r
+                        r
+                    } catch (_: Throwable) {
+                        runCatching { r.release() }
+                        return null
+                    }
                 }
-                val timeUs = (localTimeSec.coerceAtLeast(0f) * 1_000_000L).toLong()
+                val safeLocal = localTimeSec.coerceIn(0f, (source.durationSec - 0.01f).coerceAtLeast(0f))
+                val timeUs = (safeLocal * 1_000_000L).toLong()
                 val opt = if (exact) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                 runCatching {
                     if (maxDimension != null) {
                         retriever.getScaledFrameAtTime(timeUs, opt, maxDimension, maxDimension)
-                            ?: retriever.getFrameAtTime(timeUs, opt)
+                            ?: retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxDimension, maxDimension)
+                            ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     } else {
                         retriever.getFrameAtTime(timeUs, opt)
                             ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
@@ -66,13 +78,15 @@ class MediaFrameSession : Closeable {
                 }.getOrNull()
             }
             SourceMediaType.GIF -> {
-                val pair = movies.getOrPut(file.absolutePath) {
-                    val bytes = file.readBytes()
+                val pair = movies[file.absolutePath] ?: run {
+                    val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
                     val m = Movie.decodeByteArray(bytes, 0, bytes.size)
-                        ?: return@extractSourceFrame BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     val dur = m.duration().takeIf { it > 0 }
                         ?: GifFrameDecoder.parseHeaderAndDelays(bytes).durationMs.coerceAtLeast(100)
-                    m to dur
+                    val created = m to dur
+                    movies[file.absolutePath] = created
+                    created
                 }
                 val (movie, dur) = pair
                 if (movie.width() <= 0 || movie.height() <= 0) return null
@@ -83,15 +97,25 @@ class MediaFrameSession : Closeable {
                 bmp
             }
             SourceMediaType.IMAGE -> {
-                val cached = images.getOrPut(file.absolutePath) {
-                    BitmapFactory.decodeFile(file.absolutePath) ?: return@extractSourceFrame null
+                val cached = images[file.absolutePath]?.takeIf { !it.isRecycled } ?: run {
+                    val decoded = decodeBoundedImage(file.absolutePath, maxEdge = 2048) ?: return null
+                    images[file.absolutePath] = decoded
+                    decoded
                 }
                 cached.copy(Bitmap.Config.ARGB_8888, false)
             }
             SourceMediaType.BOOTANIMATION_ZIP -> {
-                val (zip, frames) = zipIndex.getOrPut(file.absolutePath) {
-                    val zf = ZipFile(file)
-                    zf to MediaFrameProvider.indexZipFrames(zf)
+                val (zip, frames) = zipIndex[file.absolutePath] ?: run {
+                    val zf = runCatching { ZipFile(file) }.getOrNull() ?: return null
+                    try {
+                        val indexed = MediaFrameProvider.indexZipFrames(zf)
+                        val created = zf to indexed
+                        zipIndex[file.absolutePath] = created
+                        created
+                    } catch (_: Throwable) {
+                        runCatching { zf.close() }
+                        return null
+                    }
                 }
                 if (frames.isEmpty()) return null
                 val idx = (localTimeSec * source.fps).roundToInt().coerceIn(0, frames.lastIndex)
@@ -111,7 +135,19 @@ class MediaFrameSession : Closeable {
         return raw
     }
 
-    override fun close() {
+    private fun decodeBoundedImage(path: String, maxEdge: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxEdge || bounds.outHeight / (sample * 2) >= maxEdge) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeFile(path, opts)
+    }
+
+    override fun close() = synchronized(lock) {
         retrievers.values.forEach { runCatching { it.release() } }
         retrievers.clear()
         movies.clear()
@@ -221,7 +257,7 @@ class MediaFrameProvider {
         ZipFile(file).use { zip ->
             val descEntry = zip.getEntry("desc.txt")
             if (descEntry != null) {
-                val lines = zip.getInputStream(descEntry).bufferedReader().readLines()
+                val lines = zip.getInputStream(descEntry).bufferedReader().use { it.readLines() }
                     .map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("#") }
                 if (lines.isNotEmpty()) {
@@ -275,10 +311,10 @@ class MediaFrameProvider {
 
     companion object {
         fun indexZipFrames(zip: ZipFile): List<String> {
-            val partFolders = mutableListOf<String>()
+            val partFolders = linkedSetOf<String>()
             val descEntry = zip.getEntry("desc.txt")
             if (descEntry != null) {
-                zip.getInputStream(descEntry).bufferedReader().readLines()
+                zip.getInputStream(descEntry).bufferedReader().use { it.readLines() }
                     .map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("#") }
                     .drop(1)
@@ -299,7 +335,7 @@ class MediaFrameProvider {
                 }
             }
             val ordered = mutableListOf<String>()
-            val foldersToUse = if (partFolders.isNotEmpty()) partFolders else byFolder.keys.sorted()
+            val foldersToUse = if (partFolders.isNotEmpty()) partFolders.toList() else byFolder.keys.sorted()
             for (folder in foldersToUse) {
                 byFolder[folder]?.sorted()?.let { ordered.addAll(it) }
             }

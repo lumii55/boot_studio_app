@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.bootcreator.studio.core.media
 
 import android.graphics.Bitmap
@@ -13,7 +15,6 @@ data class GifProbeInfo(
     val frameCount: Int,
 )
 
-@Suppress("DEPRECATION")
 object GifFrameDecoder {
 
     fun probe(file: File): GifProbeInfo {
@@ -48,6 +49,8 @@ object GifFrameDecoder {
 
     internal fun parseHeaderAndDelays(bytes: ByteArray): GifProbeInfo {
         if (bytes.size < 13) return GifProbeInfo(1, 1, 1000, 1)
+        val sig = String(bytes, 0, 6, Charsets.US_ASCII)
+        if (sig != "GIF87a" && sig != "GIF89a") return GifProbeInfo(1, 1, 1000, 1)
         val width = (bytes[6].toInt() and 0xFF) or ((bytes[7].toInt() and 0xFF) shl 8)
         val height = (bytes[8].toInt() and 0xFF) or ((bytes[9].toInt() and 0xFF) shl 8)
         var pos = 13
