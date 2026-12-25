@@ -87,8 +87,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "Boot Animation Studio ${{ github.ref_name }}"
+          body_path: changelog.md
           files: |
             BootAnimationStudio-*.apk
             build/outputs/module/bas_module.zip
             release_update.json
-          generate_release_notes: true

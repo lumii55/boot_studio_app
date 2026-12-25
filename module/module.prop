@@ -1,6 +1,6 @@
 id=boot_creator
 name=Boot Animation Studio Module
-version=v2.0.0-alpha.4
-versionCode=202
+version=v2.0.0
+versionCode=203
 author=Lumii
 description=Companion module for Boot Animation Studio.
