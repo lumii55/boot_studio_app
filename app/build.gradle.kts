@@ -29,7 +29,7 @@ android {
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"https://raw.githubusercontent.com/lumii55/boot_studio_module/main/update.json\""
+            "\"https://raw.githubusercontent.com/lumii55/boot_studio_app/main/update.json\""
         )
     }
 

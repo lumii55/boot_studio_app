@@ -294,7 +294,7 @@ fun SettingsScreen(
                             appendLine("- Module: ${state.moduleStatus.installedVersion ?: "not installed"}")
                         }
                         val encodedBody = runCatching { URLEncoder.encode(issueBody, "UTF-8") }.getOrDefault("")
-                        val url = "https://github.com/lumii55/boot_studio_module/issues/new?body=$encodedBody"
+                        val url = "https://github.com/lumii55/boot_studio_app/issues/new?body=$encodedBody"
                         runCatching {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
